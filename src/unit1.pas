@@ -2572,6 +2572,11 @@ Var
   fn: String;
 Begin
   result := false;
+  DataBaseName := trim(DataBaseName);
+  If DataBaseName = '' Then Begin
+    showmessage(R_error_no_Name_defined);
+    exit;
+  End;
   fn := GetDataBaseDir() + DataBaseName + '.db';
   If FileExistsUTF8(fn) Then Begin
     If Application.MessageBox(pchar(format(RF_Database_exists_replace, [DataBaseName])), pchar(R_Question), MB_ICONQUESTION Or MB_YESNO) = ID_no Then exit;
@@ -2682,6 +2687,14 @@ Type
       (b[4] = $6C) Then Begin
       result := ftGPX;
     End;
+    // Das selbe, aber mit vorangestelltem UTF8-BOM
+    If (b[0] = $EF) And
+      (b[1] = $BB) And
+      (b[2] = $BF) And
+      (b[3] = $3C) And
+      (b[4] = $3F) Then Begin
+      result := ftGPX;
+    End;
   End;
 
 Var
@@ -2695,6 +2708,7 @@ Begin
   SQLTransaction1.Commit;
   result := 0;
   self.Enabled := false;
+  Form4.ResetAbbrechen; // Ein Abbruch aus einer früheren Aktion darf hier nicht mehr zählen
   For i := 0 To sl.count - 1 Do Begin
     j := 0;
     Case GuessFileType(sl[i]) Of
@@ -3722,14 +3736,20 @@ Var
   i: Integer;
 Begin
   result := -1;
+  DBName := trim(DBName);
+  If DBName = '' Then Begin
+    showmessage(R_error_no_Name_defined);
+    exit;
+  End;
   l := TStringlist.create;
   GetDBList(l, '');
   For i := 0 To l.Count - 1 Do Begin
     s := RemoveCacheCountInfo(l[i]);
 {$IFDEF Windows}
-    s := lowercase(s);
-{$ENDIF}
+    If lowercase(s) = lowercase(DBName) Then Begin
+{$ELSE}
     If s = DBName Then Begin
+{$ENDIF}
       If ID_NO = Application.MessageBox(pchar(format(RF_Database_already_exist_overwrite, [DBName])), pchar(R_Warning), MB_YESNO Or MB_ICONQUESTION) Then Begin
         l.free;
         exit;
@@ -3737,8 +3757,10 @@ Begin
     End;
   End;
   l.free;
-  DBName := trim(DBName);
-  CreateNewDatabase(DBName);
+  If Not CreateNewDatabase(DBName) Then Begin
+    showmessage(format(RF_Error_could_not_create, [DBName]));
+    exit;
+  End;
   p := GetDataBaseDir();
   p := p + DBName + '.db';
   OpenDataBase(p, true);
@@ -4210,6 +4232,7 @@ Begin
     If form2.ModalResult = mrOK Then Begin
       t := GetTickCount64;
       i := CreateDatabaseFromGSAKGPX(OpenDialog2.FileName, form2.Edit1.Text);
+      If i < 0 Then exit; // Abbruch durch den Benutzer oder Fehler, wurde schon gemeldet
       t := gettickcount64 - t;
       showmessage(format(RF_Imported_Caches_in, [i, PrettyTime(t)], DefFormat));
     End;
@@ -4631,7 +4654,8 @@ Begin
     FixCacheTypeNames();
     t := gettickcount64 - t;
     showmessage(format(RF_Imported_Caches_in, [i, PrettyTime(t)], DefFormat));
-    If StringGrid1.RowCount <> 1 Then Begin
+    // Wurde nichts importiert oder abgebrochen, dann sind die angezeigten Caches nicht veraltet sondern nur nicht dran gekommen
+    If (StringGrid1.RowCount <> 1) And (i > 0) And (Not Form4.Abbrechen) Then Begin
       If id_yes = Application.MessageBox(pchar(R_All_Shown_Caches_have_not_been_updated_mar_as_archived), pchar(R_Question), MB_YESNO Or MB_ICONQUESTION) Then Begin
         // 1. Alle Anwählen
         MenuItem44Click(Nil);
