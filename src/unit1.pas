@@ -505,7 +505,7 @@ Uses
   unit44, // Online Corrected Koord Diff Dialog
   ugctoolwrapper, // Online Logger
   LazFileUtils, LCLIntf, Laz2_DOM, laz2_XMLwrite, lazutf8, IpHtml, math, LCLType,
-  ugpx2ggz, zipper, UTF8Process, Clipbrd;
+  ugpx2ggz, zipper, UTF8Process, Clipbrd{$IFDEF Linux}, sqlite3dyn{$ENDIF};
 
 Procedure SortColumn(Const StringGrid: TStringGrid; Const Column: integer; Const Direction: boolean);
 
@@ -4366,6 +4366,10 @@ Procedure TForm1.FormCreate(Sender: TObject);
 Begin
   Application.AddOnExceptionHandler(@OnUnhandledException);
   uccm.Initccm(false); // Initialisieren der uccm.pas
+{$IFDEF Linux}
+  // "libsqlite3.so" gibt es nur mit den Entwicklerpaketen, die ".so.0" hat jede Distribution
+  SQLiteDefaultLibrary := 'libsqlite3.so.0';
+{$ENDIF}
   Form1ShowOnce := true;
   fCacheCountInActualDB := -1;
   form1.Constraints.MinWidth := width;
