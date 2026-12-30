@@ -251,12 +251,18 @@ Begin
   If ComboBox3.ItemIndex = 0 Then Begin
     If CommitSQLTransactionQuery(SynEdit1.Text) Then Begin
       Form1.SQLTransaction1.Commit;
+    End
+    Else Begin
+      exit; // Die Fehlermeldung kam schon
     End;
   End
   Else Begin
     If TB_CommitSQLTransactionQuery(SynEdit1.Text) Then Begin
       Form1.SQLTransaction2.Commit;
     End
+    Else Begin
+      exit; // Die Fehlermeldung kam schon
+    End;
   End;
   If form25.Visible Then form25.Close;
   showmessage(R_Finished);
@@ -294,9 +300,9 @@ Var
 Begin
   // Delete Query
   If ComboBox2.ItemIndex <> -1 Then Begin
-    For i := ComboBox2.ItemIndex To strtoint(getValue('SQLAdmin', 'Count', '0')) - 1 Do Begin
-      SetValue('SQLAdmin', 'Name' + inttostr(i), GetValue('SQLAdmin', 'Name' + inttostr(i), ''));
-      SetValue('SQLAdmin', 'Query' + inttostr(i), GetValue('SQLAdmin', 'Query' + inttostr(i), ''));
+    For i := ComboBox2.ItemIndex To strtoint(getValue('SQLAdmin', 'Count', '0')) - 2 Do Begin
+      SetValue('SQLAdmin', 'Name' + inttostr(i), GetValue('SQLAdmin', 'Name' + inttostr(i + 1), ''));
+      SetValue('SQLAdmin', 'Query' + inttostr(i), GetValue('SQLAdmin', 'Query' + inttostr(i + 1), ''));
     End;
     SetValue('SQLAdmin', 'Count', inttostr(strtoint(GetValue('SQLAdmin', 'Count', '1')) - 1));
     ReloadQueries;
@@ -333,7 +339,7 @@ Var
 Begin
   // Aktualisiert alle Querie namen in den Comboboxen
   a := ComboBox1.Text;
-  b := ComboBox1.Text;
+  b := ComboBox2.Text;
   ComboBox1.Clear;
   ComboBox2.Clear;
   For i := 0 To strtoint(getValue('SQLAdmin', 'Count', '0')) - 1 Do Begin
