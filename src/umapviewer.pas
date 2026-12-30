@@ -1075,17 +1075,24 @@ Begin
   If FileExistsUTF8(f) Or ((Not fStopDownloading) And DownLoadFile(url, f, fProxy)) Then Begin
     // Die Datei konnte geladen werden, nun aber ab damit in die Graphic Engine
     img := Nil;
-    If IsValidJPEG(f) Then Begin
-      img := TJPEGImage.Create;
-      img.LoadFromFile(f);
-    End
-    Else Begin
-      If IsValidPNG(f) Then Begin
-        img := TPortableNetworkGraphic.Create;
+    Try
+      If IsValidJPEG(f) Then Begin
+        img := TJPEGImage.Create;
         img.LoadFromFile(f);
+      End
+      Else Begin
+        If IsValidPNG(f) Then Begin
+          img := TPortableNetworkGraphic.Create;
+          img.LoadFromFile(f);
+        End;
       End;
+    Except
+      FreeAndNil(img); // z.B. eine nicht vollständig geladene Datei
     End;
-    If Not assigned(img) Then exit;
+    If Not assigned(img) Then Begin
+      DeleteFileUTF8(f); // Sonst würde die defekte Datei für immer im Cache bleiben und nie neu geladen werden
+      exit;
+    End;
     b := TBitmap.Create;
     b.Assign(img);
     img.free;
