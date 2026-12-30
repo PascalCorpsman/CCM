@@ -2186,6 +2186,7 @@ Var
   y, m, d, h, n, s, z: String;
   ip, fp: integer;
   Block: Boolean;
+  fs: TFormatSettings;
 Begin
   Result := -1; // beruhigt den Compiler, ..
   Try
@@ -2257,7 +2258,11 @@ Begin
     End;
     // Wenn alles geklappt hat, muss sich die Inverse wieder bilden lassen ;)
     // z := FormatDateTime(Format, Result); -- Zum Debuggen
-    If lowercase(FormatDateTime(Format, Result)) <> lowercase(Input) Then Begin
+    // ":" und "/" stehen in FormatDateTime für die Trenner des Systems, hier sind aber genau diese Zeichen gemeint
+    fs := DefFormat;
+    fs.TimeSeparator := ':';
+    fs.DateSeparator := '/';
+    If lowercase(FormatDateTime(Format, Result, fs)) <> lowercase(Input) Then Begin
       Result := -1;
     End;
   Except
@@ -2284,6 +2289,9 @@ Begin
   If pos('+', value) <> 0 Then Begin
     value := copy(value, 1, pos('+', value) - 1);
   End;
+  If (pos('T', value) <> 0) And (PosRev('-', value) > pos('T', value)) Then Begin
+    value := copy(value, 1, PosRev('-', value) - 1);
+  End;
   // Bei Manchen Datensätzen, fehlt hinten das ss (z.B. wenn man exakt zur Vollen Minute geloggt hat)
   s := copy(value, pos(':', value) + 1, length(value));
   If pos(':', s) = 0 Then Begin // das : muss 2 mal vorkommen => der SS Teil ist 00
@@ -2304,7 +2312,7 @@ End;
 
 Function GetTime(datetime: TDatetime): String;
 Begin
-  result := FormatDateTime('YYYY-MM-DD', datetime) + 'T' + FormatDateTime('HH:NN:SS', datetime) + 'Z';
+  result := FormatDateTime('YYYY-MM-DD', datetime) + 'T' + FormatDateTime('HH":"NN":"SS', datetime) + 'Z'; // Ohne die "" würde der Trenner des Systems verwendet
 End;
 
 Procedure NewDocGPX(Out Doc: TXMLDocument; Out gpx: TDOMNode);
