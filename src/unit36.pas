@@ -695,7 +695,8 @@ Begin
       exit;
     End
     Else Begin
-      setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
+      // "Nein" schaltet nur dann ab, wenn noch nichts eingestellt ist, sonst wären die vorhandenen Einstellungen verloren
+      If a = '-1' Then setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
       wStep := Index_SetLocation + 1;
     End;
   End;
@@ -710,9 +711,11 @@ Begin
       exit;
     End
     Else Begin
-      setvalue('General', 'UserName', 'Dummy_Delete_me');
-      setvalue('General', 'UserID', '0');
-      setvalue('General', 'Logcount', '0');
+      If (a = '') And (b = '') Then Begin
+        setvalue('General', 'UserName', 'Dummy_Delete_me');
+        setvalue('General', 'UserID', '0');
+        setvalue('General', 'Logcount', '0');
+      End;
       wStep := Index_Groundspeak_Settings + 1;
     End;
   End
@@ -736,7 +739,7 @@ Begin
         exit;
       End
       Else Begin
-        setvalue('General', 'Logcount', '0');
+        If getvalue('General', 'Logcount', '-1') = '-1' Then setvalue('General', 'Logcount', '0');
         wStep := Index_logCount + 1;
       End;
     End;
