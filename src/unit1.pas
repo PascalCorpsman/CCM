@@ -648,6 +648,9 @@ Var
   i: Integer;
 Begin
   // Clear All Customer flags
+  If assigned(Sender) Then Begin // Nur Fragen wenn es wirklich der User war (OpenDataBase ruft das hier auch auf)
+    If ID_YES <> Application.MessageBox(pchar(R_Clear_customer_flag_of_all_caches), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
+  End;
   CommitSQLTransactionQuery('Update caches set Customer_Flag = 0');
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[MainColType, i] := RemoveCacheTypeSpezifier(StringGrid1.Cells[MainColType, i], 'U');
@@ -4392,6 +4395,7 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_online_usernotes, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   self.Enabled := false;
   RefresStatsMethod('', 0, r.Bottom - r.Top + 1, true);
   For i := r.Top To r.Bottom Do Begin
@@ -4420,6 +4424,7 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_online_corrected_coords, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   self.Enabled := false;
   RefresStatsMethod('', 0, r.Bottom - r.Top + 1, true);
   For i := r.Top To r.Bottom Do Begin
@@ -4920,6 +4925,9 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If assigned(Sender) Then Begin // Skripte rufen das hier ohne Sender auf, die sollen durchlaufen
+    If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_selected_caches_from_database, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
+  End;
   c := 0;
   form1.Enabled := false;
   For i := r.Bottom Downto r.Top Do Begin

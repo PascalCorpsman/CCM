@@ -774,6 +774,7 @@ Var
   i: Integer;
 Begin
   // Clear All Customer flags
+  If ID_YES <> Application.MessageBox(pchar(R_Clear_customer_flag_of_all_caches), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   CommitSQLTransactionQuery('Update caches set Customer_Flag = 0');
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[GPSImportColType, i] := RemoveCacheTypeSpezifier(StringGrid1.Cells[GPSImportColType, i], 'U');

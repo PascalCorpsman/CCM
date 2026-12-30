@@ -1011,6 +1011,8 @@ Var
   c: String;
 Begin
   // Clear all Customer Flags
+  If ID_YES <> Application.MessageBox(pchar(R_Clear_customer_flag_of_all_caches), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
+  flag := OpenGL_GraphikEngine.FindItem('Form1.ImageList1.items[' + inttostr(MainImageIndexCustomerFlag) + ']');
   CommitSQLTransactionQuery('Update caches set Customer_Flag = 0');
   SQLTransaction.Commit;
   For i := 0 To mv.ImageCount - 1 Do Begin
