@@ -360,6 +360,7 @@ Type
     Procedure OnUnhandledException(Sender: TObject; E: Exception);
     Procedure UpdateResultCallback(AlwaysShowResult: Boolean;
       OnlineVersions: TVersionArray);
+    Function DistanceFilterValue: Double; // Der Wert aus Edit2 als Zahl
     Procedure QueryToMainGrid(StartTime: int64);
     Function MoveSelectionToOtherDB(NewDBName: String): Boolean; // Verschiebt alle gerade sichtbaren Caches in die andere Datenbank
     Function CopySelectionToOtherDB(NewDBName: String): Boolean; // Kopiert alle gerade sichtbaren Caches in die andere Datenbank
@@ -3189,6 +3190,12 @@ Begin
   If Form4.Visible Then form4.Hide;
 End;
 
+Function TForm1.DistanceFilterValue: Double;
+Begin
+  // Egal welches Zahlenformat eingestellt ist "1,5" und "1.5" sind beides gültige Eingaben
+  result := StrToFloatDef(StringReplace(trim(Edit2.Text), ',', '.', [rfReplaceAll]), 0, DefFormat);
+End;
+
 Procedure TForm1.QueryToMainGrid(StartTime: int64);
 Var
   locLat, locLon: Double;
@@ -3235,10 +3242,10 @@ Begin
     If (trim(Edit2.Text) <> '') And (distd <> 0) Then Begin
       If (trim(Edit2.text)[1] = '-') Then Begin
         // Der Offset "-0.05" (= 0.1 / 2)  sorgt dafür das alle die als genau auf der Grenze Angezeigt werden auch tatsächlich in beiden Teilmengen enthalten sind, ohne wären sie nur in der Positivmenge
-        b := distd >= abs(StrToFloatDef(Edit2.Text, 0)) - 0.05;
+        b := distd >= abs(DistanceFilterValue()) - 0.05;
       End
       Else Begin
-        b := distd <= StrToFloatDef(Edit2.Text, 0);
+        b := distd <= DistanceFilterValue();
       End;
     End;
     If b Then Begin
@@ -4523,14 +4530,14 @@ Begin
         '((c.lat - ' + floattostr(loclat, DefFormat) + ')*' +
         '(c.lat - ' + floattostr(loclat, DefFormat) + ')) + ' +
         '((c.lon - ' + floattostr(loclon, DefFormat) + ')*' +
-        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) >= ' + floattostr((StrToFloatdef(Edit2.Text, 0, DefFormat) * StrToFloatdef(Edit2.Text, 0, DefFormat) * 0.05) / 1000, DefFormat);
+        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) >= ' + floattostr((DistanceFilterValue() * DistanceFilterValue() * 0.05) / 1000, DefFormat);
     End
     Else Begin
       Query := query + pre +
         '((c.lat - ' + floattostr(loclat, DefFormat) + ')*' +
         '(c.lat - ' + floattostr(loclat, DefFormat) + ')) + ' +
         '((c.lon - ' + floattostr(loclon, DefFormat) + ')*' +
-        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) <= ' + floattostr((StrToFloatdef(Edit2.Text, 0, DefFormat) * StrToFloatdef(Edit2.Text, 0, DefFormat) * 0.15) / 1000, DefFormat);
+        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) <= ' + floattostr((DistanceFilterValue() * DistanceFilterValue() * 0.15) / 1000, DefFormat);
     End;
   End;
   StartSQLQuery(query);
