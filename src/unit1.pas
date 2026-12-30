@@ -3757,7 +3757,7 @@ Begin
     a[c].GC_Code := SQLQuery1.Fields[0].AsString;
     a[c].id := SQLQuery1.Fields[1].AsInteger;
     a[c].inc := SQLQuery1.Fields[2].AsInteger;
-    a[c].Text := SQLQuery1.Fields[3].AsString;
+    a[c].Text := FromSQLString(SQLQuery1.Fields[3].AsString);
     inc(c);
     If c > high(a) Then Begin
       setlength(a, length(a) + 1024);
