@@ -64,6 +64,7 @@ object Form30: TForm30
     Top = 158
     Width = 681
     Anchors = [akLeft, akRight, akBottom]
+    Cancel = True
     Caption = 'OK'
     OnClick = Button2Click
     TabOrder = 2

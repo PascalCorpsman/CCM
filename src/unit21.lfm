@@ -281,6 +281,7 @@ object Form21: TForm21
     Height = 25
     Top = 496
     Width = 449
+    Cancel = True
     Caption = 'Close'
     OnClick = Button1Click
     TabOrder = 4

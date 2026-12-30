@@ -67,6 +67,7 @@ object Form13: TForm13
       Top = 8
       Width = 88
       Anchors = [akTop, akRight]
+      Cancel = True
       Caption = 'OK'
       ModalResult = 1
       TabOrder = 1

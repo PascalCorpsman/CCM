@@ -15,7 +15,9 @@ object Form41: TForm41
     Height = 25
     Top = 472
     Width = 75
+    Cancel = True
     Caption = 'OK'
+    Default = True
     ModalResult = 1
     TabOrder = 0
   end

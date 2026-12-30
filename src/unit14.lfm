@@ -55,6 +55,7 @@ object Form14: TForm14
     Height = 25
     Top = 264
     Width = 486
+    Cancel = True
     Caption = 'Close'
     TabOrder = 5
     OnClick = Button2Click

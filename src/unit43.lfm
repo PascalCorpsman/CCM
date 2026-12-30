@@ -126,6 +126,7 @@ object Form43: TForm43
       Top = 11
       Width = 91
       Anchors = [akTop, akLeft]
+      Cancel = True
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1

@@ -41,6 +41,7 @@ object Form9: TForm9
     Height = 25
     Top = 200
     Width = 304
+    Cancel = True
     Caption = 'Close'
     OnClick = Button2Click
     TabOrder = 2

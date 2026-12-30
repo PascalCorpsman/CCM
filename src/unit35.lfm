@@ -69,7 +69,9 @@ object Form35: TForm35
     Top = 565
     Width = 902
     Anchors = [akLeft, akRight, akBottom]
+    Cancel = True
     Caption = 'OK'
+    Default = True
     OnClick = Button1Click
     TabOrder = 1
   end

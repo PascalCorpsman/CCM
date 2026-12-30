@@ -105,6 +105,7 @@ object Form23: TForm23
     Top = 368
     Width = 75
     Anchors = [akRight, akBottom]
+    Cancel = True
     Caption = 'Close'
     ModalResult = 1
     TabOrder = 6

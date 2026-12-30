@@ -15,6 +15,7 @@ object Form18: TForm18
     Top = 440
     Width = 513
     Anchors = [akLeft, akRight, akBottom]
+    Cancel = True
     Caption = 'Close'
     OnClick = Button1Click
     TabOrder = 0

@@ -14,6 +14,7 @@ object Form44: TForm44
     Height = 25
     Top = 144
     Width = 75
+    Cancel = True
     Caption = 'Cancel'
     ModalResult = 2
     TabOrder = 0

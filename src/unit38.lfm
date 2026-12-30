@@ -70,6 +70,7 @@ object Form38: TForm38
     Top = 520
     Width = 75
     Anchors = [akRight, akBottom]
+    Cancel = True
     Caption = 'OK'
     OnClick = Button2Click
     TabOrder = 7

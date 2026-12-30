@@ -15,6 +15,7 @@ object Form39: TForm39
     Width = 275
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'OK'
+    Default = True
     OnClick = Button1Click
     TabOrder = 0
   end
