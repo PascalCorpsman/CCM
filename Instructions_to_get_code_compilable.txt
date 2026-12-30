@@ -39,6 +39,6 @@ missing image on startup. Copy it from the released version (see README.md) next
 Needed libraries at runtime:
  Windows: sqlite3.dll and OpenSSL 3 (64-Bit: libssl-3-x64.dll, libcrypto-3-x64.dll / 32-Bit: libssl-3.dll, libcrypto-3.dll)
           next to the ccm.exe, with the same bitness as the ccm.exe
- Linux  : sudo apt-get install libgl-dev libsqlite3-dev libssl-dev
-          (the -dev package of sqlite is needed, because the file libsqlite3.so is loaded, which is not part of libsqlite3-0)
+ Linux  : libsqlite3.so.0 and OpenSSL 3 (libssl.so.3, libcrypto.so.3), most distributions have them already installed
+          to compile additionally: sudo apt-get install libgl-dev
           optional: gpsbabel (creates the .gpi files with the waypoints for the GPS device)
