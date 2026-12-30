@@ -32,6 +32,10 @@ the following content (the lab cache features are disabled then):
 
 Please do not commit this file.
 
+Files which are not part of the repository:
+The folder "images" is loaded from the folder of the application, without it CCM shows an error message for each
+missing image on startup. Copy it from the released version (see README.md) next to the compiled application.
+
 Needed libraries at runtime:
  Windows: sqlite3.dll and OpenSSL 3 (64-Bit: libssl-3-x64.dll, libcrypto-3-x64.dll / 32-Bit: libssl-3.dll, libcrypto-3.dll)
           next to the ccm.exe, with the same bitness as the ccm.exe

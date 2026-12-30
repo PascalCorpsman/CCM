@@ -4553,7 +4553,8 @@ Begin
   End;
   s := op + 'ccmlang.en';
   t := p + 'ccmlang.en';
-  If Not CopyFile(s, t, [cffOverwriteFile]) Then Begin
+  // Die englische Datei ist nicht im Repository, die Sprachengine legt sie bei Bedarf aus den Texten im Code an
+  If FileExistsUTF8(s) And (Not CopyFile(s, t, [cffOverwriteFile])) Then Begin
     ShowMessage('Error could not copy language file from: "' + s + '" to "' + t + '"'); // Hier gibt es noch keine Sprachunterstützung.
     halt(1);
     exit;
