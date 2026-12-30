@@ -3151,7 +3151,7 @@ Begin
     c := 0;
     // Nun vergleichen wir via Platou Suche welche Logs wir schon haben und welche nicht, nur neue werden hinzugefügt, existierende werden "gemerkt"
     For i := 0 To high(Cache.Logs) Do Begin
-      While (c < high(ids)) And (Cache.Logs[i].id < ids[c].id) Do
+      While (c < high(ids)) And (ids[c].id < Cache.Logs[i].id) Do
         inc(c);
       c := min(high(ids), c);
       If assigned(ids) And (ids[c].id = Cache.Logs[i].id) Then Begin
@@ -3212,7 +3212,7 @@ Begin
     c := 0;
     // Nun vergleichen wir via Platou Suche welche Attribute wir schon haben und welche nicht, nur neue werden hinzugefügt, existierende werden "gemerkt"
     For i := 0 To high(Cache.G_Attributes) Do Begin
-      While (c < high(ids)) And (Cache.G_Attributes[i].id < ids[c].id) Do
+      While (c < high(ids)) And (ids[c].id < Cache.G_Attributes[i].id) Do
         inc(c);
       c := min(high(ids), c);
       If assigned(ids) And (ids[c].id = Cache.G_Attributes[i].id) Then Begin
