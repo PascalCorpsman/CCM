@@ -612,11 +612,11 @@ Begin
     If StringGrid1.Cells[GPSImportColChecked, i] = '1' Then inc(c);
   End;
   If pos(SortMarkUp, StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
-    StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' /\ (' + inttostr(c) + ')';
+    StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + SortMarkUp + ' (' + inttostr(c) + ')';
   End
   Else Begin
     If pos(SortMarkDown, StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
-      StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' \/ (' + inttostr(c) + ')';
+      StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + SortMarkDown + ' (' + inttostr(c) + ')';
     End
     Else Begin
       StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' (' + inttostr(c) + ')';

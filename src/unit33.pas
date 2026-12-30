@@ -406,11 +406,11 @@ Begin
     If StringGrid1.Cells[ColTBSelected, i] = '1' Then inc(c);
   End;
   If pos(SortMarkUp, StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
-    StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' /\ (' + inttostr(c) + ')';
+    StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + SortMarkUp + ' (' + inttostr(c) + ')';
   End
   Else Begin
     If pos(SortMarkDown, StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
-      StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' \/ (' + inttostr(c) + ')';
+      StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + SortMarkDown + ' (' + inttostr(c) + ')';
 
     End
     Else Begin
