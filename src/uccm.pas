@@ -2990,19 +2990,18 @@ Begin
     StartSQLQuery('select c.name, c.lat, c.lon, cor_lat, cor_lon from caches c where c.G_NAME="' + ToSQLString(cache.G_Name) + '"'
       + ' And ((c.lat - ' + floattostr(Cache.Lat, DefFormat) + ')*(c.lat - ' + floattostr(Cache.Lat, DefFormat) + ')) + ((c.lon - ' + floattostr(Cache.Lon, DefFormat) + ')*(c.lon - ' + floattostr(Cache.Lon, DefFormat) + ')) <= 0.001'
       );
-    If Not SQLQuery.EOF Then Begin
-      For i := 0 To SQLQuery.RecordCount - 1 Do Begin
-        lat := SQLQuery.Fields[3].AsFloat;
-        lon := SQLQuery.Fields[4].AsFloat;
-        If (lat = -1) Or (lon = -1) Then Begin
-          lat := SQLQuery.Fields[1].AsFloat;
-          lon := SQLQuery.Fields[2].AsFloat;
-        End;
-        If distance2(cache.Lat, cache.Lon, lat, lon) <= 5 Then Begin
-          cache.GC_Code := SQLQuery.Fields[0].AsString;
-          b := false;
-        End;
+    While b And (Not SQLQuery.EOF) Do Begin
+      lat := SQLQuery.Fields[3].AsFloat;
+      lon := SQLQuery.Fields[4].AsFloat;
+      If (lat = -1) Or (lon = -1) Then Begin
+        lat := SQLQuery.Fields[1].AsFloat;
+        lon := SQLQuery.Fields[2].AsFloat;
       End;
+      If distance2(cache.Lat, cache.Lon, lat, lon) <= 5 Then Begin
+        cache.GC_Code := SQLQuery.Fields[0].AsString;
+        b := false;
+      End;
+      SQLQuery.Next;
     End;
     // Suchen eines neuen Namens für den Cache
     While b Do Begin
