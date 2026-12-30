@@ -288,7 +288,7 @@ Begin
       End;
     End;
     // Die gesamte Quell Datenbank einlesen
-    TB_StartSQLQuery('Select ' +
+    If Not TB_StartSQLQuery('Select ' +
       'TB_Code, ' +
       'Discover_Code, ' +
       'LogState, ' +
@@ -298,7 +298,13 @@ Begin
       'Origin, ' +
       'Current_Goal, ' +
       'About_this_item, ' +
-      'Comment from trackables');
+      'Comment from trackables') Then Begin
+      // Das war keine TB-Datenbank (die Fehlermeldung kam schon), also wieder zurück auf die Eigene
+      tb_SQLite3Connection.Connected := false;
+      tb_SQLite3Connection.DatabaseName := od;
+      tb_SQLite3Connection.Connected := true;
+      exit;
+    End;
     data := Nil;
     TB_SQLQuery.Last; // Erst danach stimmt RecordCount, sonst sind es maximal die ersten 10
     TB_SQLQuery.First;
