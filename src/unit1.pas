@@ -675,6 +675,8 @@ Begin
   SQLite3Connection1.Connected := false;
   If Not DeleteFileUTF8(fn) Then Begin
     showmessage(format(RF_Error_could_not_delete, [fn]));
+    OpenDataBase(fn, true); // Die Datenbank gibt es noch, also bleiben wir auch mit ihr verbunden
+    exit;
   End;
   // Zugehörige Statistic auch wieder Löschen
   DeleteValue('DB_Statistics', DataBaseNameToIniString(fn));
@@ -1030,6 +1032,10 @@ Begin
   (*
    * Wir Akzeptieren GC-Codes Separiert nach Komma oder ' ', mit und Ohne Führendes "GC"
    *)
+  If Not SQLite3Connection1.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   s := InputBox(R_Enter_GC_Codes, R_Enter_GC_Codes + ':', '');
   s := StringReplace(s, ',', ' ', [rfReplaceAll]);
   If trim(s) = '' Then exit;
@@ -1098,6 +1104,10 @@ Var
 Label
   ReEnterLab;
 Begin
+  If Not SQLite3Connection1.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   form37.ModalResult := mrNone;
   tm := GetValue('Locations', 'Place' + getvalue('General', 'AktualLocation', '0'), '');
   If tm <> '' Then Begin
@@ -1184,6 +1194,10 @@ End;
 Procedure TForm1.MenuItem85Click(Sender: TObject);
 Begin
   // Travel Bug Database Editor
+  If Not SQLite3Connection2.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   form38.PrepareLCL;
   FormShowModal(form38, self);
 End;
@@ -1369,6 +1383,9 @@ Begin
   (*
    * Die Convertierung geht von einem LAB aus der mittels "Function TGCTool.DownloadLAB(LAB: TLABCacheInfo; WPsAsCache: Boolean" erstellt wurde !
    *)
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Bottom Downto StringGrid1.Selection.Top Do Begin
     c := CacheFromDB(StringGrid1.Cells[MainColGCCode, i]);
     w := WaypointsFromDB(StringGrid1.Cells[MainColGCCode, i]);
@@ -1588,8 +1605,14 @@ Begin
 End;
 
 Procedure TForm1.StringGrid1DblClick(Sender: TObject);
+Var
+  p: TPoint;
 Begin
   // Open cache Preview
+  If Sender = StringGrid1 Then Begin // Doppelklick auf die Überschrift = Sortieren und nicht die gerade markierte Dose öffnen
+    p := StringGrid1.ScreenToClient(Mouse.CursorPos);
+    If StringGrid1.MouseCoord(p.x, p.y).y = 0 Then exit;
+  End;
   If (row > 0) And (row < StringGrid1.RowCount) Then Begin
     If form13.OpenCache(StringGrid1.Cells[MainColGCCode, row]) Then Begin
       FormShowModal(form13, self);
@@ -2183,6 +2206,7 @@ End;
 
 Procedure TForm1.RefreshDataBaseCacheCountinfo;
 Begin
+  If Not SQLite3Connection1.Connected Then exit;
   StartSQLQuery('Select count(*) from caches');
   If SQLQuery1.EOF Then Begin
     fCacheCountInActualDB := -1;
@@ -4594,7 +4618,7 @@ Begin
         '(c.lon - ' + floattostr(loclon, DefFormat) + ')) <= ' + floattostr((DistanceFilterValue() * DistanceFilterValue() * 0.15) / 1000, DefFormat);
     End;
   End;
-  StartSQLQuery(query);
+  If Not StartSQLQuery(query) Then exit; // Die Fehlermeldung kam schon
   QueryToMainGrid(t);
   If AddSearchRemember(Combobox2.Text) Then RefreshSearchRemember();
 End;
@@ -5060,6 +5084,9 @@ Var
   i: integer;
 Begin
   // Remove Mark Archived
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
     CommitSQLTransactionQuery('Update caches set G_ARCHIVED=0 where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
     // Entfernen des Leading "A"
@@ -5074,6 +5101,9 @@ Var
   i: integer;
 Begin
   // Mark as Archived
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
     CommitSQLTransactionQuery('Update caches set G_ARCHIVED=1 where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
     StringGrid1.Cells[MainColType, i] := AddCacheTypeSpezifier(StringGrid1.Cells[MainColType, i], 'A');
@@ -5087,11 +5117,13 @@ Var
   r: TRect;
 Begin
   // Select all
+  If StringGrid1.RowCount <= 1 Then exit;
   r.Left := 0;
   r.Right := StringGrid1.ColCount - 1;
   r.top := 1;
   r.Bottom := StringGrid1.RowCount - 1;
   StringGrid1.Selection := r;
+  row := 1; // Das Setzen von Selection löst kein OnSelectCell aus
 End;
 
 Procedure TForm1.MenuItem46Click(Sender: TObject);
