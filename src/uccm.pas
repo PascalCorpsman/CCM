@@ -2666,15 +2666,33 @@ Begin
   End;
 End;
 
+// Liefert das Attribut oder '', wenn es nicht existiert
+Function GetNodeAttrib(Node: TDOMNode; AttribName: String): String;
+Var
+  n: TDOMNode;
+Begin
+  result := '';
+  If Not assigned(Node.Attributes) Then exit; // z.B. bei Kommentaren
+  n := Node.Attributes.GetNamedItem(AttribName);
+  If assigned(n) Then result := n.NodeValue;
+End;
+
+// Die Codes stehen unverändert zwischen "" in den SQL-Queries
+Function CleanCode(Value: String): String;
+Begin
+  result := StringReplace(trim(Value), '"', '', [rfReplaceAll]);
+End;
+
 Function LoadWPTTag(Node: TDOMNode; Out Waypoint: TWaypoint): Boolean;
 Begin
   result := false;
-  Waypoint.Lat := strtofloat(Node.Attributes.GetNamedItem('lat').NodeValue, DefFormat);
-  Waypoint.Lon := strtofloat(Node.Attributes.GetNamedItem('lon').NodeValue, DefFormat);
+  If Node.NodeName <> 'wpt' Then exit; // z.B. Kommentare, <extensions>, <rte> oder <trk>
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lat'), Waypoint.Lat, DefFormat) Then exit;
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lon'), Waypoint.Lon, DefFormat) Then exit;
   Waypoint.Time := GetTag(Node, 'time');
   Waypoint.Name := GetTag(Node, 'name');
   If length(Waypoint.Name) < 3 Then exit;
-  Waypoint.GC_Code := 'GC' + copy(Waypoint.Name, 3, length(Waypoint.Name));
+  Waypoint.GC_Code := CleanCode('GC' + copy(Waypoint.Name, 3, length(Waypoint.Name)));
   Waypoint.cmt := GetTag(Node, 'cmt');
   Waypoint.Desc := GetTag(Node, 'desc');
   Waypoint.URL := GetTag(Node, 'url');
@@ -2697,7 +2715,7 @@ Function LoadWPTTag(Node: TDOMNode; Out Cache: TCache): Boolean;
 
   Function LoadLogTag(Node: TDOMNode): TLog;
   Begin
-    result.id := strtointdef(node.Attributes.GetNamedItem('id').NodeValue, 0); // Wenn die Log ID-Nicht stimmt ist uns das Egal
+    result.id := strtointdef(GetNodeAttrib(node, 'id'), 0); // Wenn die Log ID-Nicht stimmt ist uns das Egal
     result.date := GetTag(node, 'groundspeak:date');
     result.Type_ := GetTag(node, 'groundspeak:type');
     result.Finder := GetTag(node, 'groundspeak:finder');
@@ -2714,8 +2732,9 @@ Var
   log: TLog;
 Begin
   result := false;
-  cache.Lat := strtofloat(Node.Attributes.GetNamedItem('lat').NodeValue, DefFormat);
-  cache.Lon := strtofloat(Node.Attributes.GetNamedItem('lon').NodeValue, DefFormat);
+  If Node.NodeName <> 'wpt' Then exit; // z.B. Kommentare, <extensions>, <rte> oder <trk>
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lat'), cache.Lat, DefFormat) Then exit;
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lon'), cache.Lon, DefFormat) Then exit;
   cache.Cor_Lat := -1; // Initialisieren mit nicht Modifizierten Koordinaten
   cache.Cor_Lon := -1; // Initialisieren mit nicht Modifizierten Koordinaten
   cache.note := ''; // Initialisieren mit keine Note
@@ -2758,7 +2777,7 @@ Begin
     End;
   End;
   cache.Time := GetTag(Node, 'time');
-  cache.GC_Code := GetTag(Node, 'name');
+  cache.GC_Code := CleanCode(GetTag(Node, 'name'));
   cache.Desc := GetTag(Node, 'desc');
   cache.URL := GetTag(Node, 'url');
   cache.URL_Name := GetTag(Node, 'urlname');
@@ -2774,16 +2793,17 @@ Begin
   If Not assigned(gsc) Then Begin
     exit;
   End;
-  cache.G_ID := strtointdef(gsc.Attributes.GetNamedItem('id').NodeValue, -1);
+  cache.G_ID := strtointdef(GetNodeAttrib(gsc, 'id'), -1);
   If cache.G_ID = -1 Then Begin // das Importieren hat nicht geklappt
     cache.G_ID := 0;
-    gsaknote := lowercase(gsc.Attributes.GetNamedItem('id').NodeValue);
+    gsaknote := lowercase(GetNodeAttrib(gsc, 'id'));
     If pos('gc', gsaknote) = 1 Then Begin // Es handelt sich offensichtlich um einen GC-Code also berechnen wir die ID einfach geschwind.
       cache.G_ID := GCCodeToGCiD(gsaknote);
     End;
   End;
-  cache.G_Available := lowercase(gsc.Attributes.GetNamedItem('available').NodeValue) = 'true';
-  cache.G_Archived := lowercase(gsc.Attributes.GetNamedItem('archived').NodeValue) = 'true';
+  cache.G_Archived := lowercase(GetNodeAttrib(gsc, 'archived')) = 'true';
+  cache.G_Available := (lowercase(GetNodeAttrib(gsc, 'available')) = 'true') Or
+    ((GetNodeAttrib(gsc, 'available') = '') And (Not cache.G_Archived));
   //cache.G_Need_Archived := false;
   cache.G_Found := 0; // Initialisieren mit nicht gefunden
   n := gsc.Attributes.GetNamedItem('xmlns:groundspeak');
@@ -2812,8 +2832,8 @@ Begin
   If assigned(gsa) Then Begin
     setlength(Cache.G_Attributes, gsa.ChildNodes.count);
     For i := 0 To gsa.ChildNodes.count - 1 Do Begin
-      Cache.G_Attributes[i].id := strtoint(gsa.ChildNodes[i].Attributes.GetNamedItem('id').NodeValue);
-      Cache.G_Attributes[i].inc := strtoint(gsa.ChildNodes[i].Attributes.GetNamedItem('inc').NodeValue);
+      Cache.G_Attributes[i].id := strtointdef(GetNodeAttrib(gsa.ChildNodes[i], 'id'), 0);
+      Cache.G_Attributes[i].inc := strtointdef(GetNodeAttrib(gsa.ChildNodes[i], 'inc'), 1);
       If assigned(gsa.ChildNodes[i].FirstChild) Then Begin // Opencaching.de hat nicht immer alle Attribute gelabeled
         Cache.G_Attributes[i].Attribute_Text := gsa.ChildNodes[i].FirstChild.NodeValue;
       End
@@ -2825,8 +2845,8 @@ Begin
   Else Begin
     setlength(Cache.G_Attributes, 0);
   End;
-  cache.G_Difficulty := strtofloat(GetTag(gsc, 'groundspeak:difficulty'), DefFormat);
-  cache.G_Terrain := strtofloat(GetTag(gsc, 'groundspeak:terrain'), DefFormat);
+  cache.G_Difficulty := strtofloatdef(GetTag(gsc, 'groundspeak:difficulty'), 1, DefFormat);
+  cache.G_Terrain := strtofloatdef(GetTag(gsc, 'groundspeak:terrain'), 1, DefFormat);
   cache.G_Country := GetTag(gsc, 'groundspeak:country');
   cache.G_State := GetTag(gsc, 'groundspeak:state');
   cache.G_Short_Description := GetTag(gsc, 'groundspeak:short_description');
@@ -3354,6 +3374,17 @@ Begin
   result := true;
 End;
 
+// Lädt eine GPX-Datei, Nil wenn es keine gültige XML-Datei ist
+Function LoadGPXDocument(Filename: String): TXMLDocument;
+Begin
+  result := Nil;
+  Try
+    ReadXMLFile(result, Filename);
+  Except
+    FreeAndNil(result);
+  End;
+End;
+
 Function ImportGPXFile(Filename: String): integer;
 Var
   Doc: TXMLDocument;
@@ -3366,46 +3397,21 @@ Begin
   wpts := 0;
   If assigned(RefresStatsMethod) Then
     RefresStatsMethod(filename, result, wpts, true);
-  // 1. Laden des Caches
-  doc := TXMLDocument.Create;
-  Try
-    ReadXMLFile(doc, Filename);
-  Except
-    result := 0;
-    doc.free;
-    exit;
-  End;
+  // 1. Laden der Datei
+  doc := LoadGPXDocument(Filename);
+  If Not assigned(doc) Then exit;
   gpx := doc.FindNode('gpx');
   If Not assigned(gpx) Then Begin
     doc.free;
     exit;
   End;
+  // 2. Eintragen aller Caches und Wegpunkte in die Datenbank
   wpt := gpx.FindNode('wpt');
-  If Not assigned(wpt) Then Begin
-    doc.free;
-    exit;
-  End;
-  If Not LoadWPTTag(wpt, cache) Then Begin
-    doc.free;
-    exit;
-  End;
-  // 2. Eintragen des Caches in die Datenbank
-  If Not CacheToDB(cache, false, true) Then Begin
-    doc.free;
-    exit;
-  End;
-  If GetValue('General', 'DeleteImportedFiles', '0') = '1' Then Begin
-    DeleteFileUTF8(Filename);
-  End;
-  SQLTransaction.Commit;
-  result := 1;
-  // 3. Eintragen aller Wegpunkte des Caches
-  wpt := wpt.NextSibling;
   While assigned(wpt) Do Begin
-    If LoadWPTTag(wpt, Waypoint) Then Begin
-      If WaypointToDB(Waypoint, true) Then Begin
-        inc(wpts);
-        If wpts Mod 5 = 0 Then Begin
+    If LoadWPTTag(wpt, cache) Then Begin
+      If CacheToDB(cache, false, true) Then Begin
+        inc(result);
+        If result Mod 5 = 0 Then Begin
           If assigned(RefresStatsMethod) Then
             If RefresStatsMethod(filename, result, wpts, false) Then Begin
               result := 0;
@@ -3413,21 +3419,20 @@ Begin
               exit;
             End;
         End;
-      End
-      Else Begin
-        // Wenn der Wegpunkt nicht geadded werden kann ist es evtl ein Cache
-        If pos('GC', uppercase(Waypoint.Name)) = 1 Then Begin
-          If LoadWPTTag(wpt, cache) Then Begin
-            inc(result);
-            CacheToDB(cache, false, true);
-            If result Mod 5 = 0 Then Begin
-              If assigned(RefresStatsMethod) Then
-                If RefresStatsMethod(filename, result, wpts, false) Then Begin
-                  result := 0;
-                  doc.free;
-                  exit;
-                End;
-            End;
+      End;
+    End
+    Else Begin
+      // Wenn es kein Cache ist, dann ist es ein Wegpunkt
+      If LoadWPTTag(wpt, Waypoint) Then Begin
+        If WaypointToDB(Waypoint, true) Then Begin
+          inc(wpts);
+          If wpts Mod 5 = 0 Then Begin
+            If assigned(RefresStatsMethod) Then
+              If RefresStatsMethod(filename, result, wpts, false) Then Begin
+                result := 0;
+                doc.free;
+                exit;
+              End;
           End;
         End;
       End;
@@ -3436,12 +3441,15 @@ Begin
   End;
   SQLTransaction.Commit;
   doc.free;
+  // 3. Erst Löschen wenn auch wirklich alles in der Datenbank ist
+  If (result <> 0) And (GetValue('General', 'DeleteImportedFiles', '0') = '1') Then Begin
+    DeleteFileUTF8(Filename);
+  End;
 End;
 
-Function ImportZIPFile(Filename: String): integer;
+// Importiert alle GPX-Dateien aus Folder
+Function ImportGPXFolder(Folder: String): integer;
 Var
-  z: TUnZipper;
-  folder: String;
   sl: TStringList;
   i: Integer;
   doc: TXMLDocument;
@@ -3452,23 +3460,15 @@ Var
 Begin
   result := 0;
   wpts := 0;
-  // 1. Zip File Extrahieren
-  Folder := IncludeTrailingPathDelimiter(ExtractFilePath(Filename)) + ExtractFileNameOnly(Filename);
-  z := TUnZipper.Create;
-  z.FileName := Filename;
-  z.OutputPath := folder;
-  z.Examine;
-  z.UnZipAllFiles;
-  z.free;
   sl := findallFiles(Folder);
-  // 2.1 Alle Caches
+  // 1. Alle Caches
   For i := 0 To sl.Count - 1 Do Begin
-    If pos('wpts', sl[i]) = 0 Then Begin
+    If pos('wpts', ExtractFileName(sl[i])) = 0 Then Begin
       If assigned(RefresStatsMethod) Then Begin
         RefresStatsMethod(sl[i], result, wpts, true);
       End;
-      doc := TXMLDocument.Create;
-      ReadXMLFile(doc, sl[i]);
+      doc := LoadGPXDocument(sl[i]);
+      If Not assigned(doc) Then Continue; // z.B. eine beigelegte Readme
       // Eine Liste von Caches
       gpx := doc.FindNode('gpx');
       If assigned(gpx) Then Begin
@@ -3486,6 +3486,7 @@ Begin
                 If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
                   result := 0;
                   doc.free;
+                  sl.free;
                   exit;
                 End;
             End;
@@ -3499,23 +3500,23 @@ Begin
         End;
         wpt := wpt.NextSibling;
       End;
-      DeleteFileUTF8(sl[i]);
       doc.free;
     End;
   End;
   SQLTransaction.Commit;
 
-  // 2.2 Alle Wegpunkte
+  // 2. Alle Wegpunkte
   For i := 0 To sl.Count - 1 Do Begin
-    If pos('wpts', sl[i]) <> 0 Then Begin
+    If pos('wpts', ExtractFileName(sl[i])) <> 0 Then Begin
       If assigned(RefresStatsMethod) Then Begin
         If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
           result := 0;
+          sl.free;
           exit;
         End;
       End;
-      doc := TXMLDocument.Create;
-      ReadXMLFile(doc, sl[i]);
+      doc := LoadGPXDocument(sl[i]);
+      If Not assigned(doc) Then Continue;
       // Eine Liste von Caches
       gpx := doc.FindNode('gpx');
       If assigned(gpx) Then Begin
@@ -3532,6 +3533,8 @@ Begin
               If assigned(RefresStatsMethod) Then Begin
                 If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
                   result := 0;
+                  doc.free;
+                  sl.free;
                   exit;
                 End;
               End;
@@ -3540,15 +3543,42 @@ Begin
         End;
         wpt := wpt.NextSibling;
       End;
-      DeleteFileUTF8(sl[i]);
       doc.free;
     End;
   End;
   SQLTransaction.Commit;
-
-  // 3. Verzeichnis und Datei löschen
-  DeleteDirectory(folder, false);
   sl.free;
+End;
+
+Function ImportZIPFile(Filename: String): integer;
+Var
+  z: TUnZipper;
+  folder: String;
+Begin
+  result := 0;
+  // 1. Zip File Extrahieren, nicht neben die .zip Datei, da könnte es einen gleichnamigen Ordner des Benutzers geben
+  If Not GetWorkDir(Folder) Then exit;
+  Folder := Folder + 'zip_import';
+  If DirectoryExistsUTF8(Folder) Then DeleteDirectory(Folder, false); // Reste eines Abgebrochenen Imports
+  Try
+    z := TUnZipper.Create;
+    Try
+      z.FileName := Filename;
+      z.OutputPath := folder;
+      z.Examine;
+      z.UnZipAllFiles;
+    Finally
+      z.free;
+    End;
+    // 2. Importieren
+    result := ImportGPXFolder(Folder);
+  Except
+    On e: Exception Do Begin
+      ShowMessage(format(RF_Error_Could_Not_import, [Filename + LineEnding + e.Message]));
+    End;
+  End;
+  // 3. Verzeichnis wieder löschen
+  If DirectoryExistsUTF8(Folder) Then DeleteDirectory(folder, false);
 End;
 
 Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen
@@ -3558,12 +3588,12 @@ Var
   cache: TCache;
 Begin
   result := 0;
-  If pos('wpts', Filename) = 0 Then Begin
+  If pos('wpts', ExtractFileName(Filename)) = 0 Then Begin
     If assigned(RefresStatsMethod) Then Begin
       RefresStatsMethod(Filename, result, 0, true);
     End;
-    doc := TXMLDocument.Create;
-    ReadXMLFile(doc, Filename);
+    doc := LoadGPXDocument(Filename);
+    If Not assigned(doc) Then exit;
     // Eine Liste von Caches
     gpx := doc.FindNode('gpx');
     If assigned(gpx) Then Begin
