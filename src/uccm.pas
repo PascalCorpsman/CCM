@@ -3589,7 +3589,7 @@ Var
 Begin
   DecodeKoordinate(coord, a, b, c);
   p := Prefix[1];
-  If strtoint(a) < 0 Then
+  If Coord < 0 Then // a ist bei -1 < Coord < 0 auch 0 und hat dann kein Vorzeichen
     p := Prefix[2];
   result := p + format(' %d° %0.2d.%0.3d', [abs(strtoint(a)), abs(strtoint(b)), abs(strtoint(c))], DefFormat);
 End;
@@ -3728,6 +3728,13 @@ End;
 
 Function StringToCoord(Coord: String; Out Lat: Double; Out lon: Double
   ): Boolean;
+
+  // EncodeKoordinate erwartet 1/1000 Minuten => .5 -> .500, .1234 -> .123
+  Function FixDecimals(Value: String): String;
+  Begin
+    result := copy(Value + '000', 1, 3);
+  End;
+
 Var
   a, b, c, s, slat, slon: String;
   scale: integer;
@@ -3755,7 +3762,7 @@ Begin
     a := trim(copy(s, 1, pos('°', s) - 1));
     delete(s, 1, pos('°', s) + 1);
     b := trim(copy(s, 1, pos('.', s) - 1));
-    c := trim(copy(s, pos('.', s) + 1, length(s)));
+    c := FixDecimals(trim(copy(s, pos('.', s) + 1, length(s))));
     EncodeKoordinate(lat, inttostr(strtoint(a) * scale), inttostr(strtoint(b) * scale), inttostr(strtoint(c) * scale));
     // Longitude encodieren
     s := slon;
@@ -3767,7 +3774,7 @@ Begin
     a := trim(copy(s, 1, pos('°', s) - 1));
     delete(s, 1, pos('°', s) + 1);
     b := trim(copy(s, 1, pos('.', s) - 1));
-    c := trim(copy(s, pos('.', s) + 1, length(s)));
+    c := FixDecimals(trim(copy(s, pos('.', s) + 1, length(s))));
     EncodeKoordinate(lon, inttostr(strtoint(a) * scale), inttostr(strtoint(b) * scale), inttostr(strtoint(c) * scale));
     If (lat <> -1) And (lon <> -1) Then Begin
       result := true;
@@ -3805,7 +3812,7 @@ Begin
   // 2) Winkel Gamma ermitteln:
   cosarg := max(-1.0, min(1.0, (cos(c) - cos(a) * sin(Lat)) / sin(a) / cos(Lat))); // Auf Manchen Systemen kommt ein Wert außerhalb [-1.0 .. 1.0] raus, das ist nicht erlaubt.
   gamma := ArcCos(cosarg);
-  If alpha < pi Then Begin
+  If sin(alpha) >= 0 Then Begin // Alfa darf auch < 0 oder > 2*Pi sein
     //L2 = L1 + Gamma für Alfa < Pi (dimensionslose Größe, Winkel im Bogenmaß)
     oLon := Lon + gamma;
   End
@@ -3815,6 +3822,9 @@ Begin
   End;
   oLat := RadToDeg(oLat);
   oLon := RadToDeg(oLon);
+  // Projektion über die Datumsgrenze hinweg
+  If oLon > 180 Then oLon := oLon - 360;
+  If oLon < -180 Then oLon := oLon + 360;
 End;
 
 Procedure StringCoordToComboboxEdit(Coord: String; LatCom: tcombobox;
