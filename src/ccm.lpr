@@ -41,6 +41,7 @@ Uses
 
 Begin
   RequireDerivedFormResource := True;
+  Application.MainFormOnTaskBar := True; // Das Hauptfenster selbst bekommt den Taskleisteneintrag
   Application.Initialize;
   Application.CreateForm(TForm1, Form1);
   Application.CreateForm(TForm2, Form2);
