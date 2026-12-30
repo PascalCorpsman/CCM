@@ -239,8 +239,8 @@ Begin
     If d <> -1 Then Begin
       years := strtoint(FormatDateTime('YYYY', d)) - 2000 + 1;
       month := strtoint(FormatDateTime('MM', d));
-      // Das Datum liegt in der Zukunft (z.b. ein Event)
-      If (years >= StringGrid1.RowCount - 1) Or (StringGrid1.Cells[month, years] = 'X') Then Begin
+      // Das Datum liegt in der Zukunft (z.b. ein Event), oder vor dem Jahr 2000
+      If (years < 1) Or (years >= StringGrid1.RowCount - 1) Or (StringGrid1.Cells[month, years] = 'X') Then Begin
         inc(result.x);
         Continue;
       End;

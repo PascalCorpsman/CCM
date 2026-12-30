@@ -215,7 +215,7 @@ Begin
                   s := '';
                   For k := 0 To high(wl) Do Begin
                     If lowercase(wl[k].sym) = lowercase('Parking Area') Then Begin
-                      s := s + ' ' + format('%0.6f %0.6f', [wl[k].lat, wl[k].Lon]);
+                      s := s + ' ' + format('%0.6f %0.6f', [wl[k].lat, wl[k].Lon], DefFormat);
                     End;
                   End;
                   If trim(s) = '' Then Begin

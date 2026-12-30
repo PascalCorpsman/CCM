@@ -138,7 +138,7 @@ Var
   n, t, v, p: String;
 Begin
   // Nach Unten Schieben
-  If ListBox1.ItemIndex < ListBox1.Count - 1 Then Begin
+  If (ListBox1.ItemIndex >= 0) And (ListBox1.ItemIndex < ListBox1.Count - 1) Then Begin
     n := GetValue('Tools', 'Name' + inttostr(ListBox1.ItemIndex), '');
     t := GetValue('Tools', 'Type' + inttostr(ListBox1.ItemIndex), '');
     v := GetValue('Tools', 'Value' + inttostr(ListBox1.ItemIndex), '');
