@@ -2794,7 +2794,7 @@ Begin
     cache.G_XMLNs := ''; // Gibt wohl keine XML Def..
   End;
   cache.g_Name := GetTag(gsc, 'groundspeak:name');
-  cache.G_Placed_By := GetTag(gsc, 'placed_by');
+  cache.G_Placed_By := GetTag(gsc, 'groundspeak:placed_by');
   cache.G_Type := GetTag(gsc, 'groundspeak:type');
   (*
    * Manche Caches werden "Komisch" getypt, das wird gleich im Keim erledigt.
