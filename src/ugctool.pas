@@ -630,11 +630,11 @@ Begin // https://api.groundspeak.com/documentation#type
     8: result := Unknown_Cache;
     9: result := Project_APE_Cache;
     11: result := Webcam_Cache;
-    //12 	Locationless (Reverse) Cache
+    12: result := LocationLess_Cache;
     13: result := Cache_In_Trash_Out_Event;
     137: result := Earthcache;
     453: result := Mega_Event_Cache;
-    //1304 	GPS Adventures Exhibit
+    1304: result := Event_Cache; // 1304 = GPS Adventures Exhibit
     1858: result := Wherigo_Cache;
     3653: result := Event_Cache; // 3653 = Community Celebration Event
     3773: result := Unknown_Cache; //3773 = Geocaching HQ
@@ -1879,7 +1879,7 @@ Begin
   End;
   fLastError := '';
 
-  If log.Fav And (log.Logtype <> ltFoundit) Then Begin
+  If log.Fav And (log.Logtype <> ltFoundit) And (log.Logtype <> ltWebcamPhotoTaken) Then Begin
     fLastError := 'Error Favourite point logging is only allowed on "Webcam Photo taken" / "Found it" logs.';
     exit;
   End;
@@ -2224,7 +2224,7 @@ Function TGCTool.GetTBLogRecord(TBCode: String): TTravelbugRecord;
           result := copy(listing[i], pos('">', listing[i]) + 2, length(listing[i]));
           For j := i + 1 To listing.count - 1 Do Begin
             If pos('</', listing[j]) <> 0 Then Begin
-              result := result + copy(listing[j], pos('</', listing[j]) - 1);
+              result := result + copy(listing[j], 1, pos('</', listing[j]) - 1);
               break;
             End
             Else Begin
@@ -2723,7 +2723,7 @@ Begin
         delete(line, 1, pos('href="', line) + 5);
         t := '';
         st := 0;
-        For k := 1 To length(sl[i]) Do Begin
+        For k := 1 To length(line) Do Begin
           Case (st) Of
             0: Begin // Auslesen des href
                 If line[k] = '"' Then Begin
@@ -3303,11 +3303,13 @@ Begin
         Note := CleanUpUserNote(Note);
       End;
       // 3. Upload new data
-      hie := THintElement.Create(Note, ut);
-      responce := postJSON('https://www.geocaching.com/seek/cache_details.aspx/SetUserCacheNote', hie);
-      hie.free;
-      If pos('success', lowercase(responce)) = 0 Then Begin
-        result := result Or NCR_ERROR;
+      If b Then Begin // Der User hat das Bearbeiten einer zu langen Note nicht abgebrochen
+        hie := THintElement.Create(Note, ut);
+        responce := postJSON('https://www.geocaching.com/seek/cache_details.aspx/SetUserCacheNote', hie);
+        hie.free;
+        If pos('success', lowercase(responce)) = 0 Then Begin
+          result := result Or NCR_ERROR;
+        End;
       End;
     End;
   End;
@@ -3468,11 +3470,12 @@ Begin
     dec(timeout);
     t := '';
     For i := 0 To fClient.Headers.Count - 1 Do Begin
-      If pos('location', lowercase(fClient.Headers[i])) <> 0 Then Begin
+      If pos('location:', lowercase(fClient.Headers[i])) = 1 Then Begin // Nicht Content-Location, Access-Control-Expose-Headers ..
         t := fClient.Headers[i];
         t := copy(t, pos(':', t) + 1, length(t));
         t := trim(t);
-        If pos('http', lowercase(t)) = 0 Then Begin
+        If t = '' Then break;
+        If pos('http', lowercase(t)) <> 1 Then Begin // Relative Links können in den Parametern auch ein http.. haben
           If t[1] = '/' Then delete(t, 1, 1);
           t := URL + t;
         End;
@@ -3509,16 +3512,25 @@ Procedure TGCTool.RefreshAPIToken;
     CopyStreamToStrings(fClient.Document, list);
     res := list.text;
     list.free;
+    result.access_token := '';
+    result.token_type := '';
+    result.expires_at := now - 1;
     p := TJSONParser.Create;
-    jn := p.Parse(res) As TJSONNode;
-    result.access_token := (jn.FindPath('access_token') As TJSONValue).Value;
-    result.token_type := (jn.FindPath('token_type') As TJSONValue).Value;
-    (*
-     * Die Gültigkeitsdauer des Tokens wird in Sekunden übertragen
-     * c:geo multipliziert diesen wert mit 0.8, also machen wir das
-     * auch.
-     *)
-    result.expires_at := now + (strtointdef((jn.FindPath('expires_in') As TJSONValue).Value, 0) * 0.8) * OneSecondAsTDateTime;
+    jn := Nil;
+    Try
+      jn := p.Parse(res) As TJSONNode;
+      result.access_token := (jn.FindPath('access_token') As TJSONValue).Value;
+      result.token_type := (jn.FindPath('token_type') As TJSONValue).Value;
+      (*
+       * Die Gültigkeitsdauer des Tokens wird in Sekunden übertragen
+       * c:geo multipliziert diesen wert mit 0.8, also machen wir das
+       * auch.
+       *)
+      result.expires_at := now + (strtointdef((jn.FindPath('expires_in') As TJSONValue).Value, 0) * 0.8) * OneSecondAsTDateTime;
+    Except
+      // Keine gültige Antwort, z.B. eine HTML-Seite weil die Sitzung abgelaufen ist.
+      fLastError := fLastError + 'Could not get an API token. [HTMLResult=' + inttostr(fClient.ResultCode) + ']' + LineEnding;
+    End;
     jn.free;
     p.free;
   End;
