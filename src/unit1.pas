@@ -357,6 +357,7 @@ Type
     fCacheCountInActualDB: integer;
     Form1ShowOnce: Boolean;
     Procedure LoadAndApplyLanguage;
+    Procedure OnUnhandledException(Sender: TObject; E: Exception);
     Procedure UpdateResultCallback(AlwaysShowResult: Boolean;
       OnlineVersions: TVersionArray);
     Procedure QueryToMainGrid(StartTime: int64);
@@ -2024,6 +2025,25 @@ Begin
 
   // Das eigentliche setzen der Sprache
   Language.CurrentLanguage := lang;
+End;
+
+Procedure TForm1.OnUnhandledException(Sender: TObject; E: Exception);
+Var
+  i: integer;
+  b: Boolean;
+Begin
+  (*
+   * Während langer Aktionen ist das Hauptfenster gesperrt und nur die Fortschrittsanzeige (Form4) offen.
+   * Bricht eine Exception so eine Aktion ab, dann muss das Fenster wieder frei gegeben werden,
+   * sonst kann der CCM nur noch "abgeschossen" werden.
+   *)
+  If Form4.Visible Then Form4.Hide;
+  b := true;
+  For i := 0 To Screen.CustomFormCount - 1 Do Begin
+    If (Screen.CustomForms[i] <> self) And Screen.CustomForms[i].Visible Then b := false; // Ein anderer Dialog ist offen, dann muss Form1 gesperrt bleiben
+  End;
+  If b Then self.Enabled := true;
+  Application.ShowException(E);
 End;
 
 Procedure TForm1.UpdateResultCallback(AlwaysShowResult: Boolean;
@@ -4239,6 +4259,7 @@ End;
 
 Procedure TForm1.FormCreate(Sender: TObject);
 Begin
+  Application.AddOnExceptionHandler(@OnUnhandledException);
   uccm.Initccm(false); // Initialisieren der uccm.pas
   Form1ShowOnce := true;
   fCacheCountInActualDB := -1;
