@@ -219,7 +219,7 @@ Type
    *)
 Procedure EncodeKoordinate(Out Coord: Double; a, b, c: String);
 Procedure DecodeKoordinate(Coord: Double; Out a: String; Out b: String; Out c: String);
-Function ZoomLevelToGroundResolution(Level: integer): Extended; // Liefert zum Zoom Level die Streck in Meter die 256 Pixel (1-Tile) überdecken.
+Function ZoomLevelToGroundResolution(Level: integer; Lat: Extended): Extended; // Liefert zum Zoom Level die Strecke in Meter, die 256 Pixel (1-Tile) auf dem Breitengrad Lat überdecken.
 
 Operator = (a, b: TImageInfoRecord): boolean;
 
@@ -244,36 +244,12 @@ Begin
     (p.y >= min(r.Top, r.Bottom)) And (p.y <= max(r.Top, r.Bottom));
 End;
 
-Function ZoomLevelToGroundResolution(Level: integer): Extended;
+Function ZoomLevelToGroundResolution(Level: integer; Lat: Extended): Extended;
 Begin
-  // Table taken from : https://msdn.microsoft.com/en-us/library/bb259689.aspx
-  result := 0;
-  Case level Of
-    1: result := 782715170;
-    2: result := 391357585;
-    3: result := 195678792;
-    4: result := 97839396;
-    5: result := 48919698;
-    6: result := 24459849;
-    7: result := 12229925;
-    8: result := 6114962;
-    9: result := 3057481;
-    10: result := 1528741;
-    11: result := 764370;
-    12: result := 382185;
-    13: result := 191093;
-    14: result := 95546;
-    15: result := 47773;
-    16: result := 23887;
-    17: result := 11943;
-    18: result := 5972;
-    19: result := 2986;
-    20: result := 1493;
-    21: result := 746;
-    22: result := 373;
-    23: result := 187;
-  End;
-  result := result / (16 * 4); // Where the hell comes this factor from ?
+  // Siehe: https://msdn.microsoft.com/en-us/library/bb259689.aspx
+  // Auf Zoomlevel 0 passt der ganze Äquator auf 1 Tile, mit jedem Level halbiert sich das.
+  // Durch die Mercatorprojektion werden die Strecken zu den Polen hin kleiner => cos(Lat)
+  result := 2 * pi * EARTH_RADIUS * cos(degtorad(Lat)) / (int64(1) Shl Level);
 End;
 
 Operator = (a, b: TImageInfoRecord): boolean;
@@ -829,7 +805,7 @@ Begin
 {$ENDIF}
       End;
       If Show161Ranges Then Begin
-        d := ZoomLevelToGroundResolution(FZoom); // 256 Pixel sind nun diese Level
+        d := ZoomLevelToGroundResolution(FZoom, fPoints[i].y); // 256 Pixel sind nun diese Level
         d := (2 * 161 * 256) / d;
         If d > 5 Then Begin
 {$IFDEF LEGACYMODE}
@@ -866,7 +842,7 @@ Begin
 {$ENDIF}
   If fShowScale Then Begin
     OpenGL_ASCII_Font.Color := clblack;
-    d := ZoomLevelToGroundResolution(FZoom); // 256 Pixel sind nun diese Level
+    d := ZoomLevelToGroundResolution(FZoom, GetMouseMapLongLat(fOpenGLControl.Width Div 2, fOpenGLControl.Height Div 2).Y); // 256 Pixel sind nun diese Level
     d := d * 100 / 256; // Umrechen in 100 Pixel entsprechen.
     s := PrettyScale(d);
     glBindTexture(GL_TEXTURE_2D, 0);
