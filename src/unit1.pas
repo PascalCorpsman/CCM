@@ -3909,7 +3909,7 @@ Begin
           OpenDataBase(ResolveDatabase(s), true);
         End;
       Script_Create_Database_From_GSAK_GPX: Begin
-          s := getvalue('Script_' + Script_name, 'Filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If CreateDatabaseFromGSAKGPX(s, ExtractFileNameOnly(s)) < 0 Then Begin
             showmessage(format(RF_Unable_Create_From_Script, [s]));
@@ -3962,12 +3962,19 @@ Begin
       Script_Exec_Filter_Query: Begin
           ComboBox2.text := getvalue('Script_' + Script_name, 'search' + inttostr(index), '');
           edit2.text := getvalue('Script_' + Script_name, 'distance' + inttostr(index), '');
-          combobox1.text := getvalue('Script_' + Script_name, 'filter' + inttostr(index), '');
+          s := getvalue('Script_' + Script_name, 'filter' + inttostr(index), '');
+          ComboBox1.ItemIndex := ComboBox1.Items.IndexOf(s);
+          If ComboBox1.ItemIndex = -1 Then Begin
+            // Den Filter gibt es nicht mehr, ohne Abbruch würden alle folgenden Schritte auf den falschen Caches arbeiten
+            ComboBox1.ItemIndex := 0;
+            showmessage(format(RF_Could_not_locate_Query, [s]));
+            exit;
+          End;
           Button1.Click; // Auswählen der Daten
         End;
       Script_Exec_SQL_Query: Begin
           s := QueryToMainGridSelector + ' from caches c ' + FromSQLString(getvalue('Script_' + Script_name, 'query' + inttostr(index), ''));
-          StartSQLQuery(s);
+          If Not StartSQLQuery(s) Then exit; // Die Fehlermeldung kam schon
           QueryToMainGrid(GetTickCount64());
         End;
       Script_Exec_SQL_Transaction: Begin
@@ -4017,7 +4024,7 @@ Begin
           MenuItem43Click(Nil); // Mark Selection as Archived
         End;
       Script_Export_as_pocket_query: Begin
-          s := getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If Not ExportAsPocketQuery(s) Then Begin
             showmessage(format(RF_Error_in_Script_on_ExportPQ, [FromSQLString(Script_name)]));
@@ -4025,7 +4032,7 @@ Begin
           End;
         End;
       Script_Export_as_GSAK_GPX: Begin
-          s := getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If Not ExportAsGSAKGPX(s, false) Then Begin
             showmessage(format(RF_Error_in_Script_on_Export_GPX, [FromSQLString(Script_name)]));
@@ -4033,7 +4040,7 @@ Begin
           End;
         End;
       Script_Export_selection_to_as_ggz: Begin
-          s := getvalue('Script_' + Script_name, 'Folder' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Folder' + inttostr(index), ''));
           s := ResolveDirectory(s, varpromptDirectory);
           s := IncludeTrailingPathDelimiter(s) + ExtractFileNameOnly(SQLite3Connection.DatabaseName) + '.ggz';
           If Not DoGPSExport(s) Then Begin
@@ -4042,7 +4049,7 @@ Begin
           End;
         End;
       Script_Export_selection_to_as_poi: Begin
-          s := getvalue('Script_' + Script_name, 'Folder' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Folder' + inttostr(index), ''));
           s := ResolveDirectory(s, varpromptDirectory);
           If Not form9.ExportPOI(s) Then Begin
             showmessage(format(RF_Error_in_Script_on_Expor_POI, [FromSQLString(Script_name)]));
