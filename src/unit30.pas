@@ -174,7 +174,7 @@ Begin
           Case i Of
             IndexHiddenDate: Begin
                 StartSQLQuery('Select time from caches where name = "' + form1.StringGrid1.Cells[MainColGCCode, j] + '"');
-                d := StrToTime(SQLQuery.Fields[0].AsString);
+                d := StrToTime(FromSQLString(SQLQuery.Fields[0].AsString));
                 If d <> -1 Then Begin
                   sa[c, j] := FormatDateTime('DDDDD', d);
                 End
