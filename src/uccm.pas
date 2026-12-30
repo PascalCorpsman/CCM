@@ -2367,7 +2367,7 @@ Var
   u: String;
 Begin
   Query := RemoveCommentFromSQLQuery(Query);
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   Query := StringReplace(query, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.StartSQLQuery(tb_SQLQuery, Query);
 End;
@@ -2377,7 +2377,7 @@ Var
   u: String;
 Begin
   Query := RemoveCommentFromSQLQuery(Query);
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   Query := StringReplace(query, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.StartSQLQuery(SQLQuery, Query);
 End;
@@ -2393,7 +2393,7 @@ Var
   u: String;
 Begin
   result := false;
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   aText := StringReplace(aText, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.CommitSQLTransactionQuery(tb_SQLQuery, aText, Nil);
   If Not result Then Begin
@@ -2405,7 +2405,7 @@ Function CommitSQLTransactionQuery(aText: String): Boolean;
 Var
   u: String;
 Begin
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   aText := StringReplace(aText, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.CommitSQLTransactionQuery(SQLQuery, aText, Nil);
   If Not result Then Begin
@@ -3006,7 +3006,7 @@ Begin
   s := GetValue('General', 'UserName', '');
   If (s <> '') Then Begin
     If GetValue('General', 'DontImportFoundCaches', '1') = '1' Then Begin
-      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + s + '" and type = "Found it"');
+      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + ToSQLString(s) + '" and type = "Found it"');
       If SQLQuery.Fields[0].AsInteger <> 0 Then Begin
         exit; // Den Cache haben wir bereits gefunden, und er ist eh schon in der Datenbank => nicht mehr importieren
       End;
@@ -3017,7 +3017,7 @@ Begin
     End
     Else Begin
       // Den Cache haben wir schon gefunden, sollen ihn aber trotzdem importieren, also markieren wir ihn nun als gefunden.
-      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + s + '" and type = "Found it"');
+      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + ToSQLString(s) + '" and type = "Found it"');
       If SQLQuery.Fields[0].AsInteger <> 0 Then Begin
         FoundVal := 1;
       End;
@@ -3061,6 +3061,10 @@ Begin
       cache.Note := FromSQLString(SQLQuery.Fields[3].AsString);
     End;
     cache.G_found := FoundVal;
+    // Von Hand oder beim Online Loggen als gefunden markiert, das darf nicht wieder verloren gehen
+    If (cache.G_Found = 0) And (SQLQuery.Fields[4].AsInteger <> 0) Then Begin
+      cache.G_Found := SQLQuery.Fields[4].AsInteger;
+    End;
     // Der Cache hat keine Favs definiert, aber evtl die Datenbank, das sollte dann nicht überschrieben werden
     If cache.Fav <= 0 Then Begin
       cache.fav := SQLQuery.Fields[5].AsInteger;
