@@ -161,6 +161,7 @@ Uses
   LazFileUtils,
   math,
   ugctoolwrapper,
+  blcksock,
   LazUTF8;
 
 Const
@@ -642,7 +643,7 @@ Begin
     halt;
   End;
   // Abprüfen SSL Library
-  If (Not FileExists(a + 'libeay32.dll')) Or (Not FileExists(a + 'ssleay32.dll')) Then Begin
+  If SSLImplementation = TSSLNone Then Begin // Synapse hat keine der möglichen Bibliotheken (OpenSSL 3, 1.1, libeay32 ..) gefunden
     showmessage(R_you_did_not_install_the_ssl_library_downloading_logging_and_cache_preview_will_not_work);
   End;
 {$ENDIF}
