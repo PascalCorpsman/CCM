@@ -2622,7 +2622,7 @@ End;
 
 Procedure DelWaypoint(wp: TWaypoint);
 Begin
-  CommitSQLTransactionQuery('Delete from waypoints where CACHE_NAME="' + wp.GC_Code + '" and name="' + wp.Name + '"');
+  CommitSQLTransactionQuery('Delete from waypoints where CACHE_NAME="' + wp.GC_Code + '" and name="' + ToSQLString(wp.Name) + '"');
   SQLTransaction.Commit;
 End;
 
