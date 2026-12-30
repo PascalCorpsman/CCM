@@ -412,6 +412,10 @@ Begin
       c := format('%.3d', [((c_ - 1000))], DefFormat);
       b := format('%.2d', [(trunc(i / 1000000) + c_ Div 1000)], DefFormat);
     End;
+    If abs(trunc(i / 1000000) + c_ Div 1000) = 60 Then Begin // 59.9995' wird zum nächsten vollen Grad
+      a := floattostr(v + c_ Div 1000, DefFormat);
+      b := '00';
+    End;
   End
   Else Begin
     b := format('%.2d', [(trunc(i / 1000000))], DefFormat);
