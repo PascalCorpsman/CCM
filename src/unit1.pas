@@ -2073,7 +2073,10 @@ Begin
   For i := 0 To Screen.CustomFormCount - 1 Do Begin
     If (Screen.CustomForms[i] <> self) And Screen.CustomForms[i].Visible Then b := false; // Ein anderer Dialog ist offen, dann muss Form1 gesperrt bleiben
   End;
-  If b Then self.Enabled := true;
+  If b Then Begin
+    SQLTransaction1.Rollback; // Die abgebrochene Aktion darf nicht zur Hälfte mit dem nächsten Commit in der Datenbank landen
+    self.Enabled := true;
+  End;
   Application.ShowException(E);
 End;
 
