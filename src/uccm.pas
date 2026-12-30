@@ -3275,6 +3275,9 @@ Var
   i: Integer;
 Begin
   result := false;
+  // Ein doppelter Cache in der Datei würde sonst alles verwerfen, was bis hier importiert wurde (Rollback)
+  StartSQLQuery('select count(*) from caches where name="' + Cache.GC_Code + '"');
+  If SQLQuery.Fields[0].AsInteger <> 0 Then exit;
   // Der Eigentliche Cache
   // Todo: Hier scheint das Customer Flag zu fehlen, ist eh 0 in dem Fall, aber sollte schon rein, ..
   CommitSQLTransactionQuery('Insert into caches (' +
