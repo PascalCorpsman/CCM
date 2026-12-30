@@ -3339,7 +3339,7 @@ End;
 Function TForm1.MoveSelectionToOtherDB(NewDBName: String): Boolean;
 Var
   p, von, nach: String;
-  i, j: Integer;
+  i, j, Errors: Integer;
   c: Array Of TCache;
   w: Array Of TWaypointList;
   RestoreDontImportFoundCaches: Boolean;
@@ -3381,6 +3381,7 @@ Begin
     End;
   End;
   // 2. Alle Caches übertragen
+  Errors := SQLErrorCount;
   OpenDataBase(Nach, false);
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     form4.RefresStatsMethod(StringGrid1.Cells[MainColTitle, i], i, 0, i = 1);
@@ -3393,7 +3394,7 @@ Begin
       End;
       WaypointtoDB(w[i - 1][j], true);
     End;
-    If form4.abbrechen Then Begin
+    If form4.abbrechen Or (SQLErrorCount <> Errors) Then Begin // Konnte die andere Datenbank nicht alles speichern, dann darf hier auch nichts gelöscht werden
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
@@ -3453,7 +3454,7 @@ Var
   i: Integer;
   c: Array Of TCache;
   w: Array Of TWaypointList;
-  j: Integer;
+  j, Errors: Integer;
   RestoreDontImportFoundCaches: Boolean;
 Begin
   result := false;
@@ -3493,6 +3494,7 @@ Begin
     End;
   End;
   // 2. Alle Caches übertragen
+  Errors := SQLErrorCount;
   OpenDataBase(Nach, false);
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     form4.RefresStatsMethod(StringGrid1.Cells[MainColTitle, i], i, 0, i = 1);
@@ -3505,7 +3507,7 @@ Begin
       End;
       WaypointtoDB(w[i - 1][j], true);
     End;
-    If form4.abbrechen Then Begin
+    If form4.abbrechen Or (SQLErrorCount <> Errors) Then Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
