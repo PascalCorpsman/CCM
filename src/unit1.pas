@@ -2955,11 +2955,14 @@ Begin
   End;
   // Erzeugen der gpx Dateien
   sl := CreateGPXFiles(CachesPerGPXContainer);
+  If Not assigned(sl) Then exit; // Abbruch durch den Benutzer
   // Die GGZ Datei erzeugen
   self.Enabled := false;
   form4.RefresStatsMethod(format(RF_Create, [ExtractFileName(ggzFilename)]), StringGrid1.RowCount - 1, 0, True);
   If Not (GetWorkDir(Workdir)) Then Begin
     showmessage(R_Unable_to_create_workdir);
+    sl.free;
+    form4.Close;
     self.Enabled := true;
     exit;
   End;
@@ -2968,15 +2971,14 @@ Begin
     For i := 0 To sl.Count - 1 Do Begin
       DeleteFileUTF8(sl[i]);
     End;
-    sl.free;
+    result := true;
   End
   Else Begin
-    sl.free;
     showmessage(format(RF_Error_could_not_create, [ggzFilename]));
   End;
+  sl.free;
   self.Enabled := true;
   form4.Close;
-  result := true;
 End;
 
 Var
@@ -3155,6 +3157,7 @@ Var
   Doc: TXMLDocument;
   gpx, wpt: TDOMNode;
 Begin
+  result := Nil; // Nil = Fehler, oder Abbruch durch den Benutzer
   // Das Arbeitsverzeichniss Laden / Erstellen
   If Not GetWorkDir(workdir) Then Begin
     showmessage(format(RF_Error_could_not_create, [workdir]));
@@ -3190,6 +3193,12 @@ Begin
     If i Mod 10 = 0 Then Begin
       If form4.RefresStatsMethod('CacheList' + inttostr(cnt) + '.gpx', i, 0, false) Then Begin
         doc.free;
+        // Eine unvollständige Liste darf nicht exportiert werden
+        While result.Count > 0 Do Begin
+          DeleteFileUTF8(result[0]);
+          result.Delete(0);
+        End;
+        FreeAndNil(result);
         self.Enabled := true;
         If Form4.Visible Then form4.Hide;
         exit;
@@ -3324,6 +3333,9 @@ Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3348,6 +3360,9 @@ Begin
       setlength(w, 0);
       RefreshDataBaseCacheCountinfo(); // Das Sorgt dafür das die Vorschau der nach Datenbank wieder stimmt
       OpenDataBase(von, false);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3372,6 +3387,9 @@ Begin
       StatusBar1.Panels[MainSBarCQCount].Text := format(RF_Caches, [StringGrid1.RowCount - 1]);
       StatusBar1.Panels[MainSBarInfo].Text := '';
       RefreshDataBaseCacheCountinfo();
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3403,10 +3421,10 @@ Begin
   Von := SQLite3Connection1.DatabaseName;
   p := GetDataBaseDir();
   nach := p + NewDBName + '.db';
-  form1.Enabled := false;
-  form4.RefresStatsMethod('', 0, 0, true);
   If von = nach Then exit;
   If Not FileExistsUTF8(nach) Then exit;
+  form1.Enabled := false;
+  form4.RefresStatsMethod('', 0, 0, true);
   // Der User hat angewiesen die Dosen zu Kopieren, dann ist egal ob er sie in der Zieldatenbank schon gefunden hat oder nicht!
   RestoreDontImportFoundCaches := false;
   If GetValue('General', 'DontImportFoundCaches', '1') = '1' Then Begin
@@ -3427,6 +3445,9 @@ Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3451,6 +3472,9 @@ Begin
       setlength(w, 0);
       RefreshDataBaseCacheCountinfo(); // Damit stimmt die Statistik der Nach Datenbank auch wieder
       OpenDataBase(von, false);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3607,7 +3631,7 @@ Begin
       exit;
     End;
   End;
-  result := ExportAsGSAKGPX(wd, true);
+  If Not ExportAsGSAKGPX(wd, true) Then exit; // Dann gibt es auch nichts zu Packen
   // 2. Packen als .zip Datei
   enabled := false;
   form4.RefresStatsMethod('Creating zip file.', 0, 0, true);
@@ -3714,6 +3738,7 @@ Begin
     gpx.AppendChild(wpt);
     If i Mod 10 = 0 Then Begin
       If form4.RefresStatsMethod(R_Cache, i, 0, false) Then Begin
+        doc.free;
         form4.close;
         form1.Enabled := true;
         exit;
@@ -3787,7 +3812,7 @@ Begin
   t := GetTickCount64;
   s := GetValue('GPSExport', 'Folder' + inttostr((sender As TComponent).tag), '');
   s := IncludeTrailingPathDelimiter(s) + ExtractFileNameOnly(SQLite3Connection.DatabaseName) + '.ggz';
-  DoGPSExport(s);
+  If Not DoGPSExport(s) Then exit; // Die Fehlermeldung kam schon
   t := GetTickCount64 - t;
   showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
 End;
@@ -3835,6 +3860,7 @@ Begin
     End;
     If sl.Count <> 0 Then Begin
       If Form4.RefresStatsMethod(R_Export_Spoilers, cnt, 0, false) Then Begin
+        sl.free;
         break;
       End;
     End;
@@ -5137,9 +5163,13 @@ Begin
   // Exportieren der Selektierten als Pocket Query
   If SaveDialog1.Execute Then Begin
     t := GetTickCount64;
-    ExportAsPocketQuery(SaveDialog1.FileName);
-    t := GetTickCount64 - t;
-    showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
+    If Not ExportAsPocketQuery(SaveDialog1.FileName) Then Begin
+      showmessage(format(RF_Error_could_not_create, [SaveDialog1.FileName]));
+    End
+    Else Begin
+      t := GetTickCount64 - t;
+      showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
+    End;
   End;
 End;
 
