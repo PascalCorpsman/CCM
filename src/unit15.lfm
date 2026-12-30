@@ -1,11 +1,11 @@
 object Form15: TForm15
-  Left = 349
+  Left = 189
   Height = 607
   Top = 107
-  Width = 801
+  Width = 1132
   Caption = 'Form15'
   ClientHeight = 607
-  ClientWidth = 801
+  ClientWidth = 1132
   KeyPreview = True
   Position = poScreenCenter
   LCLVersion = '5.99.0.0'
@@ -33,15 +33,15 @@ object Form15: TForm15
     Left = 472
     Height = 600
     Top = 0
-    Width = 312
+    Width = 468
     ClientHeight = 598
-    ClientWidth = 310
+    ClientWidth = 466
     TabOrder = 1
     object Button2: TButton
       Left = 8
       Height = 25
       Top = 570
-      Width = 289
+      Width = 445
       Anchors = [akLeft, akRight, akBottom]
       Caption = 'Close'
       TabOrder = 0
@@ -57,7 +57,7 @@ object Form15: TForm15
       OnClick = CheckBox1Click
     end
     object CheckBox2: TCheckBox
-      Left = 112
+      Left = 215
       Height = 21
       Top = 64
       Width = 101
@@ -81,10 +81,10 @@ object Form15: TForm15
       Left = 8
       Height = 73
       Top = 88
-      Width = 289
+      Width = 445
       Caption = ' Type selection '
       ClientHeight = 55
-      ClientWidth = 287
+      ClientWidth = 443
       TabOrder = 4
       object CheckBox4: TCheckBox
         Left = 8
@@ -105,7 +105,7 @@ object Form15: TForm15
         OnClick = CheckBox5Click
       end
       object CheckBox6: TCheckBox
-        Left = 64
+        Left = 112
         Height = 21
         Top = 24
         Width = 59
@@ -114,7 +114,7 @@ object Form15: TForm15
         OnClick = CheckBox6Click
       end
       object CheckBox7: TCheckBox
-        Left = 120
+        Left = 207
         Height = 21
         Top = 24
         Width = 75
@@ -123,7 +123,7 @@ object Form15: TForm15
         OnClick = CheckBox7Click
       end
       object CheckBox8: TCheckBox
-        Left = 120
+        Left = 207
         Height = 21
         Top = 0
         Width = 74
@@ -132,7 +132,7 @@ object Form15: TForm15
         OnClick = CheckBox8Click
       end
       object CheckBox9: TCheckBox
-        Left = 192
+        Left = 320
         Height = 21
         Top = 24
         Width = 67
@@ -145,7 +145,8 @@ object Form15: TForm15
       Left = 8
       Height = 25
       Top = 384
-      Width = 289
+      Width = 445
+      Anchors = [akTop, akLeft, akRight]
       Caption = 'Merge all cached caches into actual database'
       TabOrder = 5
       OnClick = Button3Click
@@ -154,7 +155,8 @@ object Form15: TForm15
       Left = 8
       Height = 25
       Top = 416
-      Width = 289
+      Width = 445
+      Anchors = [akTop, akLeft, akRight]
       Caption = 'Merge all visual caches into actual database'
       TabOrder = 6
       OnClick = Button4Click
@@ -163,13 +165,13 @@ object Form15: TForm15
       Left = 8
       Height = 192
       Top = 176
-      Width = 289
+      Width = 445
       Caption = ' Route recording '
       ClientHeight = 174
-      ClientWidth = 287
+      ClientWidth = 443
       TabOrder = 7
       object RadioButton1: TRadioButton
-        Left = 16
+        Left = 8
         Height = 21
         Top = 40
         Width = 94
@@ -179,7 +181,7 @@ object Form15: TForm15
         TabStop = True
       end
       object RadioButton2: TRadioButton
-        Left = 136
+        Left = 207
         Height = 21
         Top = 40
         Width = 87
@@ -187,16 +189,16 @@ object Form15: TForm15
         TabOrder = 1
       end
       object Button5: TButton
-        Left = 16
+        Left = 8
         Height = 25
         Top = 104
-        Width = 232
+        Width = 429
         Caption = 'Start recording'
         TabOrder = 2
         OnClick = Button5Click
       end
       object CheckBox10: TCheckBox
-        Left = 16
+        Left = 8
         Height = 21
         Top = 8
         Width = 76
@@ -205,14 +207,14 @@ object Form15: TForm15
         OnClick = CheckBox10Click
       end
       object Label2: TLabel
-        Left = 136
+        Left = 207
         Height = 16
         Top = 13
         Width = 34
         Caption = 'Zoom'
       end
       object Edit1: TEdit
-        Left = 173
+        Left = 257
         Height = 30
         Top = 8
         Width = 80
@@ -220,25 +222,25 @@ object Form15: TForm15
         Text = 'Edit1'
       end
       object Button6: TButton
-        Left = 16
+        Left = 8
         Height = 25
         Top = 144
-        Width = 100
+        Width = 209
         Caption = 'Export route'
         TabOrder = 5
         OnClick = Button6Click
       end
       object Button7: TButton
-        Left = 146
+        Left = 227
         Height = 25
         Top = 144
-        Width = 100
+        Width = 209
         Caption = 'Import route'
         TabOrder = 6
         OnClick = Button7Click
       end
       object RadioButton3: TRadioButton
-        Left = 16
+        Left = 8
         Height = 21
         Top = 64
         Width = 116
@@ -246,7 +248,7 @@ object Form15: TForm15
         TabOrder = 7
       end
       object RadioButton4: TRadioButton
-        Left = 136
+        Left = 207
         Height = 21
         Top = 64
         Width = 120
@@ -290,7 +292,8 @@ object Form15: TForm15
       Left = 8
       Height = 25
       Top = 488
-      Width = 289
+      Width = 445
+      Anchors = [akTop, akLeft, akRight]
       Caption = 'Merge all cached LABs into actual database'
       TabOrder = 9
       OnClick = Button8Click
@@ -299,7 +302,8 @@ object Form15: TForm15
       Left = 8
       Height = 25
       Top = 520
-      Width = 289
+      Width = 445
+      Anchors = [akTop, akLeft, akRight]
       Caption = 'Merge all visual LABs into actual database'
       TabOrder = 10
       OnClick = Button9Click
@@ -313,7 +317,7 @@ object Form15: TForm15
       TabOrder = 11
     end
     object Button10: TButton
-      Left = 206
+      Left = 362
       Height = 43
       Top = 10
       Width = 91
@@ -325,9 +329,12 @@ object Form15: TForm15
   object Button1: TButton
     Left = 56
     Height = 25
+    Hint = 'Show / hide the side panel'
     Top = 16
     Width = 50
     Caption = '<->'
+    ParentShowHint = False
+    ShowHint = True
     TabOrder = 2
     OnClick = Button1Click
   end
