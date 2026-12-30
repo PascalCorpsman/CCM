@@ -4061,7 +4061,7 @@ Begin
     End
     Else Begin
       // Keine Bekannte BOM
-      If (b1 = $47) And (B2 = $43) Then Begin // Die Datei beginnt mit "GC"
+      If ((b1 = $47) And (B2 = $43)) Or ((b1 = $EF) And (b2 = $BB)) Then Begin // Die Datei beginnt mit "GC" oder der UTF8-BOM (z.B. mit einem Editor bearbeitet)
         // Die Datei die wir hier laden ist von IOS
         // IOS setzt als CRT #13 #13 #10 ein
         // Die Zeichen sind UTF8 Codiert
@@ -4071,6 +4071,7 @@ Begin
         m.Clear;
         For i := 0 To sl.count - 1 Do Begin
           s := trim(sl[i]);
+          If (i = 0) And (pos(#$EF#$BB#$BF, s) = 1) Then delete(s, 1, 3);
           If s <> '' Then Begin // Das Merkwürdige IOS CRT wird als immer eine Leere Zeile interpretiert, die wird hier ignoriert
             us := UTF8ToUTF16(s + #13#10);
             m.Write(us[1], length(us) * sizeof(us[1]));
