@@ -118,7 +118,12 @@ Const
   // Die Spalten der Statusbar
   MainSBarCCount = 0; // MainStatusBarCacheCount = Die Gesamt Anzahl an Caches die in der Datenbank vorhanden sind
   MainSBarCQCount = 1; // MainStatusBarCacheQueryCount = Die Anzahl an Caches die gerade durch die Anfrage selektiert wurde
-  MainSBarInfo = 2; // Info's die gerade ausgegeben werden.
+  MainSBarSelection = 2; // Die Anzahl der gerade markierten Zeilen
+  MainSBarInfo = 3; // Info's die gerade ausgegeben werden.
+
+  // Kennzeichnung der Sortierrichtung in den Spaltenüberschriften
+  SortMarkDown = ' ▼';
+  SortMarkUp = ' ▲';
 
 Type
 
@@ -264,6 +269,7 @@ Type
     Procedure ComboBox1Change(Sender: TObject);
     Procedure ComboBox2KeyDown(Sender: TObject; Var Key: Word;
       Shift: TShiftState);
+    Procedure FormKeyDown(Sender: TObject; Var Key: Word; Shift: TShiftState);
     Procedure Edit1KeyPress(Sender: TObject; Var Key: char);
     Procedure FormCloseQuery(Sender: TObject; Var CanClose: boolean);
     Procedure FormCreate(Sender: TObject);
@@ -355,10 +361,12 @@ Type
     row: integer;
     fUpdater: TUpdater;
     fCacheCountInActualDB: integer;
+    fInfoLabel: TLabel; // Hinweistext, wenn die Liste der Caches leer ist
     Form1ShowOnce: Boolean;
     Procedure LoadAndApplyLanguage;
     Procedure OnUnhandledException(Sender: TObject; E: Exception);
     Procedure OnFormVisibleChanged(Sender: TObject; Form: TCustomForm);
+    Procedure OnApplicationIdle(Sender: TObject; Var Done: Boolean);
     Procedure UpdateResultCallback(AlwaysShowResult: Boolean;
       OnlineVersions: TVersionArray);
     Function DistanceFilterValue: Double; // Der Wert aus Edit2 als Zahl
@@ -1726,24 +1734,24 @@ Begin
         StringGrid1.Columns[MainColGCCode].Title.caption := R_Code;
         StringGrid1.Columns[MainColDist].Title.caption := 'km';
         StringGrid1.Columns[MainColTitle].Title.caption := R_Title;
-        If (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT) Or (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT + ' /\') Then Begin
-          StringGrid1.Columns[MainColType].Title.caption := R_Type_DT + ' \/';
+        If (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT) Or (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT + SortMarkUp) Then Begin
+          StringGrid1.Columns[MainColType].Title.caption := R_Type_DT + SortMarkDown;
           SortColumn(StringGrid1, MainColType, true);
         End
         Else Begin
-          If (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT + ' \/') Then Begin
-            StringGrid1.Columns[MainColType].Title.caption := R_Type_DT + ' /\';
+          If (StringGrid1.Columns[MainColType].Title.caption = R_Type_DT + SortMarkDown) Then Begin
+            StringGrid1.Columns[MainColType].Title.caption := R_Type_DT + SortMarkUp;
             SortColumn(StringGrid1, MainColType, false);
           End
           Else Begin
-            If (StringGrid1.Columns[MainColType].Title.caption = R_Type) Or (StringGrid1.Columns[MainColType].Title.caption = R_Type + ' /\') Then Begin
+            If (StringGrid1.Columns[MainColType].Title.caption = R_Type) Or (StringGrid1.Columns[MainColType].Title.caption = R_Type + SortMarkUp) Then Begin
               // Aufsteigend Sortieren
-              StringGrid1.Columns[MainColType].Title.caption := R_Type + ' \/';
+              StringGrid1.Columns[MainColType].Title.caption := R_Type + SortMarkDown;
               SortColumn(StringGrid1, MainColType, true);
             End
             Else Begin
               // Absteigend Sortieren
-              StringGrid1.Columns[MainColType].Title.caption := R_Type + ' /\';
+              StringGrid1.Columns[MainColType].Title.caption := R_Type + SortMarkUp;
               SortColumn(StringGrid1, MainColType, false);
             End;
           End;
@@ -1760,14 +1768,14 @@ Begin
         StringGrid1.Columns[MainColGCCode].Title.caption := R_Code;
         StringGrid1.Columns[MainColDist].Title.caption := 'km';
         StringGrid1.Columns[MainColTitle].Title.caption := R_Title;
-        If (StringGrid1.Columns[MainColFav].Title.caption = R_Fav) Or (StringGrid1.Columns[MainColFav].Title.caption = R_Fav + ' /\') Then Begin
+        If (StringGrid1.Columns[MainColFav].Title.caption = R_Fav) Or (StringGrid1.Columns[MainColFav].Title.caption = R_Fav + SortMarkUp) Then Begin
           // Aufsteigend Sortieren
-          StringGrid1.Columns[MainColFav].Title.caption := R_Fav + ' \/';
+          StringGrid1.Columns[MainColFav].Title.caption := R_Fav + SortMarkDown;
           SortColumn(StringGrid1, MainColFav, true);
         End
         Else Begin
           // Absteigend Sortieren
-          StringGrid1.Columns[MainColFav].Title.caption := R_Fav + ' /\';
+          StringGrid1.Columns[MainColFav].Title.caption := R_Fav + SortMarkUp;
           SortColumn(StringGrid1, MainColFav, false);
         End;
       End;
@@ -1782,14 +1790,14 @@ Begin
         //StringGrid1.Columns[MainColGCCode].Title.caption := R_Form1_Code;
         StringGrid1.Columns[MainColDist].Title.caption := 'km';
         StringGrid1.Columns[MainColTitle].Title.caption := R_Title;
-        If (StringGrid1.Columns[MainColGCCode].Title.caption = R_Code) Or (StringGrid1.Columns[MainColGCCode].Title.caption = R_Code + ' /\') Then Begin
+        If (StringGrid1.Columns[MainColGCCode].Title.caption = R_Code) Or (StringGrid1.Columns[MainColGCCode].Title.caption = R_Code + SortMarkUp) Then Begin
           // Aufsteigend Sortieren
-          StringGrid1.Columns[MainColGCCode].Title.caption := R_Code + ' \/';
+          StringGrid1.Columns[MainColGCCode].Title.caption := R_Code + SortMarkDown;
           SortColumn(StringGrid1, MainColGCCode, true);
         End
         Else Begin
           // Absteigend Sortieren
-          StringGrid1.Columns[MainColGCCode].Title.caption := R_Code + ' /\';
+          StringGrid1.Columns[MainColGCCode].Title.caption := R_Code + SortMarkUp;
           SortColumn(StringGrid1, MainColGCCode, false);
         End;
       End;
@@ -1804,14 +1812,14 @@ Begin
         StringGrid1.Columns[MainColGCCode].Title.caption := R_Code;
         //StringGrid1.Columns[MainColDist].Title.caption := 'km';
         StringGrid1.Columns[MainColTitle].Title.caption := R_Title;
-        If (StringGrid1.Columns[MainColDist].Title.caption = 'km') Or (StringGrid1.Columns[MainColDist].Title.caption = 'km /\') Then Begin
+        If (StringGrid1.Columns[MainColDist].Title.caption = 'km') Or (StringGrid1.Columns[MainColDist].Title.caption = 'km' + SortMarkUp) Then Begin
           // Aufsteigend Sortieren
-          StringGrid1.Columns[MainColDist].Title.caption := 'km \/';
+          StringGrid1.Columns[MainColDist].Title.caption := 'km' + SortMarkDown;
           SortColumn(StringGrid1, MainColDist, true);
         End
         Else Begin
           // Absteigend Sortieren
-          StringGrid1.Columns[MainColDist].Title.caption := 'km /\';
+          StringGrid1.Columns[MainColDist].Title.caption := 'km' + SortMarkUp;
           SortColumn(StringGrid1, MainColDist, false);
         End;
       End;
@@ -1826,14 +1834,14 @@ Begin
         StringGrid1.Columns[MainColGCCode].Title.caption := R_Code;
         StringGrid1.Columns[MainColDist].Title.caption := 'km';
         //StringGrid1.Columns[MainColTitle].Title.caption := R_Title;
-        If (StringGrid1.Columns[MainColTitle].Title.caption = R_Title) Or (StringGrid1.Columns[MainColTitle].Title.caption = R_Title + ' /\') Then Begin
+        If (StringGrid1.Columns[MainColTitle].Title.caption = R_Title) Or (StringGrid1.Columns[MainColTitle].Title.caption = R_Title + SortMarkUp) Then Begin
           // Aufsteigend Sortieren
-          StringGrid1.Columns[MainColTitle].Title.caption := R_Title + ' \/';
+          StringGrid1.Columns[MainColTitle].Title.caption := R_Title + SortMarkDown;
           SortColumn(StringGrid1, MainColTitle, true);
         End
         Else Begin
           // Absteigend Sortieren
-          StringGrid1.Columns[MainColTitle].Title.caption := R_Title + ' /\';
+          StringGrid1.Columns[MainColTitle].Title.caption := R_Title + SortMarkUp;
           SortColumn(StringGrid1, MainColTitle, false);
         End;
       End;
@@ -2088,6 +2096,53 @@ Begin
   If Form.Visible Then FitFormTexts(Form);
 End;
 
+Procedure TForm1.OnApplicationIdle(Sender: TObject; Var Done: Boolean);
+Var
+  s: String;
+  cnt: integer;
+Begin
+  (*
+   * Die Tabelle wird an sehr vielen Stellen gefüllt / gelöscht, deswegen wird hier zentral geschaut was gerade angezeigt wird.
+   *)
+  s := '';
+  If Not SQLite3Connection1.Connected Then Begin
+    s := R_Info_no_database;
+  End
+  Else Begin
+    If StringGrid1.RowCount <= 1 Then Begin
+      If fCacheCountInActualDB <= 0 Then Begin
+        s := R_Info_database_is_empty;
+      End
+      Else Begin
+        If StatusBar1.Panels[MainSBarCQCount].Text = '' Then Begin
+          s := format(RF_Info_nothing_searched, [fCacheCountInActualDB]);
+        End
+        Else Begin
+          s := R_Info_nothing_found;
+        End;
+      End;
+    End;
+  End;
+  If fInfoLabel.Caption <> s Then Begin
+    fInfoLabel.Caption := s;
+    fInfoLabel.Visible := s <> '';
+  End;
+  // Anzahl der markierten Zeilen
+  s := '';
+  cnt := StringGrid1.Selection.Bottom - StringGrid1.Selection.Top + 1;
+  If (StringGrid1.RowCount > 1) And (cnt > 1) Then s := format(RF_Selected, [cnt]);
+  If StatusBar1.Panels[MainSBarSelection].Text <> s Then Begin
+    StatusBar1.Panels[MainSBarSelection].Text := s;
+    // Ohne Text wird der Platz für die Info's gebraucht
+    If s = '' Then Begin
+      StatusBar1.Panels[MainSBarSelection].Width := 0;
+    End
+    Else Begin
+      StatusBar1.Panels[MainSBarSelection].Width := StatusBar1.Panels[MainSBarCQCount].Width;
+    End;
+  End;
+End;
+
 Procedure TForm1.UpdateResultCallback(AlwaysShowResult: Boolean;
   OnlineVersions: TVersionArray);
 Var
@@ -2294,13 +2349,13 @@ Begin
   // Das hier ist doppelt (auch in TForm1.create)
   StringGrid1.ColWidths[MainColType] := 60;
   StringGrid1.ColWidths[MainColGCCode] := 75;
-  StringGrid1.ColWidths[MainColDist] := 50;
+  StringGrid1.ColWidths[MainColDist] := 65;
   StringGrid1.ColWidths[MainColFav] := 40;
   StringGrid1.RowCount := 1;
   ComboBox2.text := '';
   Edit2.text := '';
   ComboBox1.text := '-';
-  caption := R_Not_Connected;
+  caption := 'CCM - ' + R_Not_Connected;
   StatusBar1.Panels[MainSBarCQCount].Text := '';
   StatusBar1.Panels[MainSBarCCount].Text := '';
   StatusBar1.Panels[MainSBarInfo].Text := '';
@@ -2445,7 +2500,7 @@ Var
   cl: TStringList;
 Begin
   result := false;
-  caption := R_Not_Connected;
+  caption := 'CCM - ' + R_Not_Connected;
   If SQLite3Connection1.Connected Then
     SQLite3Connection1.Connected := false;
   If Not FileExistsUTF8(Filename) Then Begin
@@ -2515,7 +2570,7 @@ Begin
     CommitSQLTransactionQuery('Update caches set g_type = "' + ToSQLString(Multi_cache) + '" where g_type = "Multi-cache"'); // Alle Caches die schon da waren sind keine Light Caches
     SQLTransaction1.Commit; // -- Es bleibt zu Prüfen ob man sich das sparen kann, dann ginge es schneller ...
   End;
-  caption := format(RF_Connected_To, [ExtractFileNameOnly(FileName)]);
+  caption := 'CCM - ' + format(RF_Connected_To, [ExtractFileNameOnly(FileName)]);
   Setvalue('General', 'LastDB', FileName);
   If ResetGui Then Begin
     StringGrid1.RowCount := 1;
@@ -2623,10 +2678,10 @@ Begin
   End;
   If Not CreateNewDatabase(DataBaseName) Then Begin
     Showmessage(format(RF_Error_could_not_create, [DataBaseName]));
-    caption := R_Not_Connected;
+    caption := 'CCM - ' + R_Not_Connected;
     exit;
   End;
-  caption := format(RF_Connected_To, [DataBaseName]);
+  caption := 'CCM - ' + format(RF_Connected_To, [DataBaseName]);
   Setvalue('General', 'LastDB', SQLite3Connection1.DatabaseName);
   StringGrid1.RowCount := 1;
   StatusBar1.Panels[MainSBarCQCount].Text := '';
@@ -3774,7 +3829,7 @@ Begin
   End;
   setlength(a, c);
   // Die Liste der Caches die wir abarbeiten muss gleich Sortiert sein wie die der Attribute
-  If StringGrid1.Columns[MainColGCCode].Title.caption <> R_Code + ' \/' Then Begin
+  If StringGrid1.Columns[MainColGCCode].Title.caption <> R_Code + SortMarkDown Then Begin
     StringGrid1HeaderClick(self, true, MainColGCCode);
   End;
   LabCacheCounter := 10000; // Reset, falls das schon öfters gemacht wurde
@@ -4386,14 +4441,23 @@ Begin
   SQLiteDefaultLibrary := 'libsqlite3.so.0';
 {$ENDIF}
   Form1ShowOnce := true;
+  fInfoLabel := TLabel.Create(self);
+  fInfoLabel.Parent := StringGrid1;
+  fInfoLabel.Align := alClient;
+  fInfoLabel.BorderSpacing.Around := 40;
+  fInfoLabel.Alignment := taCenter;
+  fInfoLabel.Layout := tlCenter;
+  fInfoLabel.WordWrap := true;
+  fInfoLabel.Font.Color := clGrayText;
+  Application.AddOnIdleHandler(@OnApplicationIdle);
   fCacheCountInActualDB := -1;
-  form1.Constraints.MinWidth := width;
+  form1.Constraints.MinWidth := 417;
   form1.Constraints.MinHeight := 250;
   fUpdater := TUpdater.Create;
   // Das hier ist doppelt (auch in TForm1.CloseDataBase)
   StringGrid1.ColWidths[MainColType] := 60;
   StringGrid1.ColWidths[MainColGCCode] := 75;
-  StringGrid1.ColWidths[MainColDist] := 50;
+  StringGrid1.ColWidths[MainColDist] := 65;
   StringGrid1.ColWidths[MainColFav] := 40;
   StringGrid1.Columns[MainColFav].Visible := false; // Per Default, machen wir keine Fav Auswertung.
   StringGrid1.RowCount := 1;
@@ -4455,6 +4519,8 @@ Begin
   If Form1ShowOnce Then Begin
     Form1ShowOnce := false;
     LoadAndApplyLanguage;
+    ComboBox2.TextHint := R_Hint_search;
+    Edit2.TextHint := R_Hint_distance;
     FitFormTexts(self);
     (*
      * Die Sprach Abhängigen Sachen dürfen natürlich erst nach dem Laden der Sprache gemacht werden.
@@ -4466,7 +4532,7 @@ Begin
       OpenDataBase(s, true);
     End
     Else Begin
-      caption := R_Not_Connected;
+      caption := 'CCM - ' + R_Not_Connected;
     End;
     CheckForNewVersion(false);
     // Den Wizzard starten
@@ -4699,6 +4765,21 @@ Begin
   End;
 End;
 
+Procedure TForm1.FormKeyDown(Sender: TObject; Var Key: Word; Shift: TShiftState
+  );
+Begin
+  // Diese Tasten gelten unabhängig davon welche Komponente gerade den Fokus hat
+  If (key = VK_F5) And (Shift = []) Then Begin // Suchen / Aktualisieren
+    key := 0;
+    Button1.Click;
+  End;
+  If (key = VK_F) And (Shift = [ssCtrl]) Then Begin // Ins Suchfeld springen
+    key := 0;
+    ComboBox2.SetFocus;
+    ComboBox2.SelectAll;
+  End;
+End;
+
 Procedure TForm1.Edit1KeyPress(Sender: TObject; Var Key: char);
 Begin
   If key = #13 Then button1.Click;
@@ -4749,6 +4830,8 @@ Begin
         MenuItem43Click(Nil);
       End;
     End;
+    // Alles ist aktuell, dann zeigen wir die Caches auch an, statt den Benutzer vor eine leere Liste zu setzen
+    If StringGrid1.RowCount = 1 Then Button1.Click;
   End;
 End;
 

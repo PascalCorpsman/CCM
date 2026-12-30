@@ -1,16 +1,17 @@
 object Form1: TForm1
   Left = 349
-  Height = 505
+  Height = 620
   Top = 107
-  Width = 417
+  Width = 800
   Caption = 'Form1'
-  ClientHeight = 505
-  ClientWidth = 417
+  ClientHeight = 620
+  ClientWidth = 800
+  KeyPreview = True
   Menu = MainMenu1
   LCLVersion = '5.99.0.0'
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
-  OnKeyDown = ComboBox2KeyDown
+  OnKeyDown = FormKeyDown
   OnResize = FormResize
   OnShow = FormShow
   object Label1: TLabel
@@ -32,7 +33,7 @@ object Form1: TForm1
     Height = 30
     Hint = 'If value is negative, than the cache has to have at least the given distance'
     Top = 38
-    Width = 214
+    Width = 597
     Anchors = [akTop, akLeft, akRight]
     ParentShowHint = False
     ShowHint = True
@@ -42,12 +43,15 @@ object Form1: TForm1
     OnKeyPress = Edit1KeyPress
   end
   object Button1: TButton
-    Left = 350
+    Left = 733
     Height = 85
+    Hint = 'F5'
     Top = 8
     Width = 59
     Anchors = [akTop, akRight]
     Caption = 'Go'
+    ParentShowHint = False
+    ShowHint = True
     TabOrder = 3
     OnClick = Button1Click
     OnKeyDown = ComboBox2KeyDown
@@ -63,7 +67,7 @@ object Form1: TForm1
     Left = 125
     Height = 28
     Top = 72
-    Width = 214
+    Width = 597
     Anchors = [akTop, akLeft, akRight]
     ItemHeight = 0
     Style = csDropDownList
@@ -73,9 +77,9 @@ object Form1: TForm1
   end
   object StringGrid1: TStringGrid
     Left = 8
-    Height = 336
+    Height = 451
     Top = 112
-    Width = 400
+    Width = 783
     Anchors = [akTop, akLeft, akRight]
     Columns = <    
       item
@@ -96,6 +100,7 @@ object Form1: TForm1
     FixedCols = 0
     Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goRangeSelect, goColSizing, goRowSelect, goSmoothScroll]
     PopupMenu = PopupMenu1
+    ScrollBars = ssAutoVertical
     TabOrder = 4
     OnDblClick = StringGrid1DblClick
     OnDrawCell = StringGrid1DrawCell
@@ -107,14 +112,17 @@ object Form1: TForm1
   object StatusBar1: TStatusBar
     Left = 0
     Height = 18
-    Top = 487
-    Width = 417
+    Top = 602
+    Width = 800
     Panels = <    
       item
-        Width = 100
+        Width = 115
       end    
       item
-        Width = 100
+        Width = 115
+      end    
+      item
+        Width = 0
       end    
       item
         Width = 50
@@ -126,7 +134,7 @@ object Form1: TForm1
     Height = 30
     Hint = 'Will compare against Cache Subject or GC-Code'
     Top = 8
-    Width = 214
+    Width = 597
     Anchors = [akTop, akLeft, akRight]
     ItemHeight = 0
     ParentShowHint = False
@@ -145,10 +153,12 @@ object Form1: TForm1
       object MenuItem4: TMenuItem
         Caption = 'New database'
         OnClick = MenuItem4Click
+        ShortCut = 16462
       end
       object MenuItem2: TMenuItem
         Caption = 'Load database'
         OnClick = MenuItem2Click
+        ShortCut = 16463
       end
       object MenuItem66: TMenuItem
         Caption = 'Delete database'
@@ -160,6 +170,7 @@ object Form1: TForm1
       object MenuItem10: TMenuItem
         Caption = 'Import directory (caches)'
         OnClick = MenuItem10Click
+        ShortCut = 16457
       end
       object MenuItem67: TMenuItem
         Caption = 'Download pocket queries'

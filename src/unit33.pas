@@ -94,7 +94,7 @@ Implementation
 
 {$R *.lfm}
 
-Uses unit4, unit7, lclintf, ulanguage, ugctoolwrapper, LCLType, math;
+Uses unit1, unit4, unit7, lclintf, ulanguage, ugctoolwrapper, LCLType, math;
 
 Const
   ColTBSelected = 0;
@@ -295,12 +295,12 @@ Begin
         StringGrid1.Columns[ColTBDate].Title.caption := R_date;
         StringGrid1.Columns[ColTBState].Title.caption := R_State;
         StringGrid1.Columns[ColTBComment].Title.caption := R_comment;
-        If (S = R_Select) Or (S = R_Select + ' /\') Then Begin
-          StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' \/';
+        If (S = R_Select) Or (S = R_Select + SortMarkUp) Then Begin
+          StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + SortMarkDown;
           SortColumn(StringGrid1, ColTBSelected, true);
         End
         Else Begin
-          StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' /\';
+          StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + SortMarkUp;
           SortColumn(StringGrid1, ColTBSelected, false);
         End;
       End;
@@ -310,12 +310,12 @@ Begin
         StringGrid1.Columns[ColTBDate].Title.caption := R_date;
         StringGrid1.Columns[ColTBState].Title.caption := R_State;
         StringGrid1.Columns[ColTBComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[ColTBCode].Title.caption = R_Discover_Code) Or (StringGrid1.Columns[ColTBCode].Title.caption = R_Discover_Code + ' /\') Then Begin
-          StringGrid1.Columns[ColTBCode].Title.caption := R_Discover_Code + ' \/';
+        If (StringGrid1.Columns[ColTBCode].Title.caption = R_Discover_Code) Or (StringGrid1.Columns[ColTBCode].Title.caption = R_Discover_Code + SortMarkUp) Then Begin
+          StringGrid1.Columns[ColTBCode].Title.caption := R_Discover_Code + SortMarkDown;
           SortColumn(StringGrid1, ColTBCode, true);
         End
         Else Begin
-          StringGrid1.Columns[ColTBCode].Title.caption := R_Discover_Code + ' /\';
+          StringGrid1.Columns[ColTBCode].Title.caption := R_Discover_Code + SortMarkUp;
           SortColumn(StringGrid1, ColTBCode, false);
         End;
       End;
@@ -325,12 +325,12 @@ Begin
         //StringGrid1.Columns[ColTBDate].Title.caption := R_date;
         StringGrid1.Columns[ColTBState].Title.caption := R_State;
         StringGrid1.Columns[ColTBComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[ColTBDate].Title.caption = R_date) Or (StringGrid1.Columns[ColTBDate].Title.caption = R_date + ' /\') Then Begin
-          StringGrid1.Columns[ColTBDate].Title.caption := R_date + ' \/';
+        If (StringGrid1.Columns[ColTBDate].Title.caption = R_date) Or (StringGrid1.Columns[ColTBDate].Title.caption = R_date + SortMarkUp) Then Begin
+          StringGrid1.Columns[ColTBDate].Title.caption := R_date + SortMarkDown;
           SortColumn(StringGrid1, ColTBDate, true);
         End
         Else Begin
-          StringGrid1.Columns[ColTBDate].Title.caption := R_date + ' /\';
+          StringGrid1.Columns[ColTBDate].Title.caption := R_date + SortMarkUp;
           SortColumn(StringGrid1, ColTBDate, false);
         End;
       End;
@@ -340,12 +340,12 @@ Begin
         StringGrid1.Columns[ColTBDate].Title.caption := R_date;
         //StringGrid1.Columns[ColTBState].Title.caption := R_State;
         StringGrid1.Columns[ColTBComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[ColTBState].Title.caption = R_State) Or (StringGrid1.Columns[ColTBState].Title.caption = R_State + ' /\') Then Begin
-          StringGrid1.Columns[ColTBState].Title.caption := R_State + ' \/';
+        If (StringGrid1.Columns[ColTBState].Title.caption = R_State) Or (StringGrid1.Columns[ColTBState].Title.caption = R_State + SortMarkUp) Then Begin
+          StringGrid1.Columns[ColTBState].Title.caption := R_State + SortMarkDown;
           SortColumn(StringGrid1, ColTBState, true);
         End
         Else Begin
-          StringGrid1.Columns[ColTBState].Title.caption := R_State + ' /\';
+          StringGrid1.Columns[ColTBState].Title.caption := R_State + SortMarkUp;
           SortColumn(StringGrid1, ColTBState, false);
         End;
       End;
@@ -355,12 +355,12 @@ Begin
         StringGrid1.Columns[ColTBDate].Title.caption := R_date;
         StringGrid1.Columns[ColTBState].Title.caption := R_State;
         //StringGrid1.Columns[ColTBComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[ColTBComment].Title.caption = R_comment) Or (StringGrid1.Columns[ColTBComment].Title.caption = R_comment + ' /\') Then Begin
-          StringGrid1.Columns[ColTBComment].Title.caption := R_comment + ' \/';
+        If (StringGrid1.Columns[ColTBComment].Title.caption = R_comment) Or (StringGrid1.Columns[ColTBComment].Title.caption = R_comment + SortMarkUp) Then Begin
+          StringGrid1.Columns[ColTBComment].Title.caption := R_comment + SortMarkDown;
           SortColumn(StringGrid1, ColTBComment, true);
         End
         Else Begin
-          StringGrid1.Columns[ColTBComment].Title.caption := R_comment + ' /\';
+          StringGrid1.Columns[ColTBComment].Title.caption := R_comment + SortMarkUp;
           SortColumn(StringGrid1, ColTBComment, false);
         End;
       End;
@@ -405,11 +405,11 @@ Begin
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     If StringGrid1.Cells[ColTBSelected, i] = '1' Then inc(c);
   End;
-  If pos('/\', StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
+  If pos(SortMarkUp, StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
     StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' /\ (' + inttostr(c) + ')';
   End
   Else Begin
-    If pos('\/', StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
+    If pos(SortMarkDown, StringGrid1.Columns[ColTBSelected].Title.caption) <> 0 Then Begin
       StringGrid1.Columns[ColTBSelected].Title.caption := R_Select + ' \/ (' + inttostr(c) + ')';
 
     End

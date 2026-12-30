@@ -611,11 +611,11 @@ Begin
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     If StringGrid1.Cells[GPSImportColChecked, i] = '1' Then inc(c);
   End;
-  If pos('/\', StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
+  If pos(SortMarkUp, StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
     StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' /\ (' + inttostr(c) + ')';
   End
   Else Begin
-    If pos('\/', StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
+    If pos(SortMarkDown, StringGrid1.Columns[GPSImportColChecked].Title.caption) <> 0 Then Begin
       StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' \/ (' + inttostr(c) + ')';
     End
     Else Begin
@@ -965,12 +965,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (s = R_Select) Or (s = R_Select + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' \/';
+        If (s = R_Select) Or (s = R_Select + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColChecked, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + ' /\';
+          StringGrid1.Columns[GPSImportColChecked].Title.caption := R_Select + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColChecked, false);
         End;
       End;
@@ -984,12 +984,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColFav].Title.caption = R_Fav) Or (StringGrid1.Columns[GPSImportColFav].Title.caption = R_Fav + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColFav].Title.caption := R_Fav + ' \/';
+        If (StringGrid1.Columns[GPSImportColFav].Title.caption = R_Fav) Or (StringGrid1.Columns[GPSImportColFav].Title.caption = R_Fav + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColFav].Title.caption := R_Fav + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColFav, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColFav].Title.caption := R_Fav + ' /\';
+          StringGrid1.Columns[GPSImportColFav].Title.caption := R_Fav + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColFav, false);
         End;
       End;
@@ -1003,12 +1003,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColType].Title.caption = R_Type) Or (StringGrid1.Columns[GPSImportColType].Title.caption = R_Type + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColType].Title.caption := R_Type + ' \/';
+        If (StringGrid1.Columns[GPSImportColType].Title.caption = R_Type) Or (StringGrid1.Columns[GPSImportColType].Title.caption = R_Type + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColType].Title.caption := R_Type + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColType, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColType].Title.caption := R_Type + ' /\';
+          StringGrid1.Columns[GPSImportColType].Title.caption := R_Type + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColType, false);
         End;
       End;
@@ -1022,12 +1022,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption = R_Code) Or (StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption = R_Code + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption := R_Code + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption = R_Code) Or (StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption = R_Code + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption := R_Code + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheGCCode, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption := R_Code + ' /\';
+          StringGrid1.Columns[GPSImportColCacheGCCode].Title.caption := R_Code + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheGCCode, false);
         End;
       End;
@@ -1041,12 +1041,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheName].Title.caption = R_Title) Or (StringGrid1.Columns[GPSImportColCacheName].Title.caption = R_Title + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheName].Title.caption := R_Title + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheName].Title.caption = R_Title) Or (StringGrid1.Columns[GPSImportColCacheName].Title.caption = R_Title + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheName].Title.caption := R_Title + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheName, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheName].Title.caption := R_Title + ' /\';
+          StringGrid1.Columns[GPSImportColCacheName].Title.caption := R_Title + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheName, false);
         End;
       End;
@@ -1060,12 +1060,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption = R_date) Or (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption = R_date + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption := R_date + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption = R_date) Or (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption = R_date + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption := R_date + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheFoundDate, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption := R_date + ' /\';
+          StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption := R_date + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheFoundDate, false);
         End;
       End;
@@ -1079,12 +1079,12 @@ Begin
         //StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption = R_State) Or (StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption = R_State + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption = R_State) Or (StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption = R_State + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheFoundState, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State + ' /\';
+          StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheFoundState, false);
         End;
       End;
@@ -1098,12 +1098,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         //StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheProblem].Title.caption = R_problem) Or (StringGrid1.Columns[GPSImportColCacheProblem].Title.caption = R_problem + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheProblem].Title.caption = R_problem) Or (StringGrid1.Columns[GPSImportColCacheProblem].Title.caption = R_problem + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheProblem, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem + ' /\';
+          StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheProblem, false);
         End;
       End;
@@ -1117,12 +1117,12 @@ Begin
         StringGrid1.Columns[GPSImportColCacheFoundState].Title.caption := R_State;
         StringGrid1.Columns[GPSImportColCacheProblem].Title.caption := R_problem;
         //StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment;
-        If (StringGrid1.Columns[GPSImportColCacheComment].Title.caption = R_comment) Or (StringGrid1.Columns[GPSImportColCacheComment].Title.caption = R_comment + ' /\') Then Begin
-          StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment + ' \/';
+        If (StringGrid1.Columns[GPSImportColCacheComment].Title.caption = R_comment) Or (StringGrid1.Columns[GPSImportColCacheComment].Title.caption = R_comment + SortMarkUp) Then Begin
+          StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment + SortMarkDown;
           SortColumn(StringGrid1, GPSImportColCacheComment, true);
         End
         Else Begin
-          StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment + ' /\';
+          StringGrid1.Columns[GPSImportColCacheComment].Title.caption := R_comment + SortMarkUp;
           SortColumn(StringGrid1, GPSImportColCacheComment, false);
         End;
       End;
@@ -1203,7 +1203,7 @@ Var
 Begin
   j := strtoint(GetValue('General', 'LogCount', '0'));
   // Vor dem Hinzufügen der Signatur, nach Datum sortieren!
-  If (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption <> R_date + ' \/') Then Begin
+  If (StringGrid1.Columns[GPSImportColCacheFoundDate].Title.caption <> R_date + SortMarkDown) Then Begin
     StringGrid1HeaderClick(StringGrid1, true, GPSImportColCacheFoundDate);
   End;
   c := 0;
