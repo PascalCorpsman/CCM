@@ -35,6 +35,7 @@ Type
     Button15: TButton;
     Button16: TButton;
     Button17: TButton;
+    Button18: TButton;
     Button2: TButton;
     Button3: TButton;
     Button4: TButton;
@@ -90,6 +91,8 @@ Type
     Label28: TLabel;
     Label29: TLabel;
     Label3: TLabel;
+    Label30: TLabel;
+    Label31: TLabel;
     Label4: TLabel;
     Label5: TLabel;
     Label6: TLabel;
@@ -116,6 +119,7 @@ Type
     Procedure Button15Click(Sender: TObject);
     Procedure Button16Click(Sender: TObject);
     Procedure Button17Click(Sender: TObject);
+    Procedure Button18Click(Sender: TObject);
     Procedure Button1Click(Sender: TObject);
     Procedure Button2Click(Sender: TObject);
     Procedure Button3Click(Sender: TObject);
@@ -129,9 +133,11 @@ Type
     Procedure ComboBox2Change(Sender: TObject);
     Procedure ComboBox3Change(Sender: TObject);
     Procedure ComboBox8Change(Sender: TObject);
+    Procedure Edit1Change(Sender: TObject);
     Procedure Edit1KeyPress(Sender: TObject; Var Key: char);
     Procedure FormCreate(Sender: TObject);
     Procedure Label6Click(Sender: TObject);
+    Procedure ListBox1Click(Sender: TObject);
   private
     // Die Übergabeparameter der StartWizzard Funktion werden hier noch mal gespeichert, damit diese intern immer wieder übergeben werden können
     wStep: integer;
@@ -407,6 +413,42 @@ Begin
   form36.Enabled := True;
 End;
 
+Procedure TForm36.Button18Click(Sender: TObject);
+Begin
+  // Überspringen
+  // Was noch nie eingestellt wurde bekommt einen Dummy, damit die Frage nicht bei jedem Start wieder kommt. Vorhandene Einstellungen bleiben.
+  Case PageControl1.ActivePageIndex Of
+    Index_SetLocation: Begin
+        If getvalue('General', 'AktualLocation', '-1') = '-1' Then setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
+      End;
+    Index_Groundspeak_Settings: Begin
+        If (getvalue('General', 'UserName', '') = '') Or (getvalue('General', 'UserID', '') = '') Then Begin
+          If getvalue('General', 'UserName', '') = '' Then setvalue('General', 'UserName', 'Dummy_Delete_me');
+          If getvalue('General', 'UserID', '') = '' Then setvalue('General', 'UserID', '0');
+          If getvalue('General', 'Logcount', '-1') = '-1' Then setvalue('General', 'Logcount', '0');
+          wStep := Index_logCount + 1; // Ohne Account gibt es auch nichts zu Loggen
+        End;
+      End;
+    Index_logCount: Begin
+        If getvalue('General', 'Logcount', '-1') = '-1' Then setvalue('General', 'Logcount', '0');
+      End;
+    Index_GPS_Settings: Begin
+        wStep := Index_Export_Spoiler + 1; // !! Ohne GPS überspringen wir die Spoileranfrage ebenfalls (normalerweise stünde da Index_GPS_Settings + 1)
+        If GetValue('GPSExport', 'Count', '0') = '0' Then setValue('GPSExport', 'Count', '-1');
+        If getvalue('GPSPOI', 'Count', '0') = '0' Then setvalue('GPSPOI', 'Count', '-1');
+        If GetValue('GPSImport', 'Count', '0') = '0' Then setValue('GPSImport', 'Count', '-1');
+        If GetValue('GPSSpoilerExport', 'Count', '0') = '0' Then SetValue('GPSSpoilerExport', 'Count', '-1');
+      End;
+    Index_Export_Spoiler: Begin
+        If GetValue('GPSSpoilerExport', 'Count', '0') = '0' Then SetValue('GPSSpoilerExport', 'Count', '-1');
+      End;
+  End;
+  // Epilog
+  If Not StartWizzard(wShowFinishHint, wAll, false) Then Begin
+    close;
+  End;
+End;
+
 Procedure TForm36.Button2Click(Sender: TObject);
 Begin
   // OK - Select Database
@@ -569,6 +611,18 @@ Begin
   If edit10.text = '' Then edit10.text := s;
 End;
 
+Procedure TForm36.Edit1Change(Sender: TObject);
+Begin
+  // Wer einen neuen Namen eingibt, will nicht die Datenbank aus der Liste öffnen
+  If Edit1.Text <> '' Then ListBox1.ItemIndex := -1;
+End;
+
+Procedure TForm36.ListBox1Click(Sender: TObject);
+Begin
+  // und umgekehrt
+  If ListBox1.ItemIndex <> -1 Then Edit1.Text := '';
+End;
+
 Procedure TForm36.Edit1KeyPress(Sender: TObject; Var Key: char);
 Begin
   If key = #13 Then Button2.Click;
@@ -599,6 +653,20 @@ Begin
     PageControl1.Pages[i].TabVisible := index = i;
   End;
   button1.Parent := PageControl1.Pages[index]; // Den Abbrechen Button implementieren wir nur 1 mal
+  button18.Parent := PageControl1.Pages[index]; // Den Überspringen Button ebenso
+  button18.Visible := index In [Index_SetLocation..Index_Export_Spoiler]; // Datenbank und Importverzeichnis braucht CCM immer
+  button1.Top := PageControl1.Pages[index].ClientHeight - button1.Height - Scale96ToForm(12); // Auf gleicher Höhe wie der OK Button
+  button18.Top := button1.Top;
+  // Der Cursor steht gleich im ersten Eingabefeld
+  Case index Of
+    Index_Select_Database: ActiveControl := Edit1;
+    Index_ImportDir: ActiveControl := Edit7;
+    Index_SetLocation: ActiveControl := ComboBox1;
+    Index_Groundspeak_Settings: ActiveControl := Edit2;
+    Index_logCount: ActiveControl := Edit4;
+    Index_GPS_Settings: ActiveControl := Edit8;
+    Index_Export_Spoiler: ActiveControl := Edit10;
+  End;
   If Not Visible Then Begin
     FormShowModal(self, Nil);
     BringToFront;
@@ -658,6 +726,7 @@ Begin
     edit1.text := '';
     GetDBList(ListBox1.Items, '');
     ListBox1.ItemIndex := -1;
+    If ListBox1.Items.Count = 0 Then edit1.text := 'Homezone'; // Beim allerersten Start ein sinnvoller Vorschlag
     If form1.SQLite3Connection1.Connected Then Begin
       a := ExtractFileNameOnly(form1.SQLite3Connection1.DatabaseName);
       For i := 0 To ListBox1.Items.Count - 1 Do Begin
@@ -673,7 +742,7 @@ Begin
   //  Import Dir
   a := GetValue('General', 'LastImportDir', '');
   If (a = '') Or (Not DirectoryExistsUTF8(a)) Or (all And (wStep = Index_ImportDir)) Then Begin
-    showmessage(R_You_need_to_define_a_folder);
+    label31.caption := R_You_need_to_define_a_folder;
     edit7.text := GetValue('General', 'LastImportDir', '');
     result := Start(Index_ImportDir);
     exit;
@@ -681,43 +750,26 @@ Begin
   // Distanzmessung
   a := getvalue('General', 'AktualLocation', '-1');
   If (a = '-1') Or (all And (wStep = Index_SetLocation)) Then Begin
-    If id_yes = Application.MessageBox(pchar(R_Do_you_want_to_edit_distance_measurement_settings_for_caches), PChar(R_Question), mb_YesNo Or MB_ICONQUESTION) Then Begin
-      ComboBox1.Clear;
-      ComboBox1.Text := '';
-      Edit5.text := '';
-      Edit6.text := '';
-      For i := 0 To strtointdef(getvalue('Locations', 'Count', '0'), 0) - 1 Do Begin
-        ComboBox1.Items.Add(getvalue('Locations', 'Name' + inttostr(i), ''));
-      End;
-      ComboBox1.ItemIndex := max(-1, strtointdef(getvalue('General', 'AktualLocation', '-1'), -1));
-      ComboBox1Change(Nil);
-      result := Start(Index_SetLocation);
-      exit;
-    End
-    Else Begin
-      // "Nein" schaltet nur dann ab, wenn noch nichts eingestellt ist, sonst wären die vorhandenen Einstellungen verloren
-      If a = '-1' Then setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
-      wStep := Index_SetLocation + 1;
+    ComboBox1.Clear;
+    ComboBox1.Text := '';
+    Edit5.text := '';
+    Edit6.text := '';
+    For i := 0 To strtointdef(getvalue('Locations', 'Count', '0'), 0) - 1 Do Begin
+      ComboBox1.Items.Add(getvalue('Locations', 'Name' + inttostr(i), ''));
     End;
+    ComboBox1.ItemIndex := max(-1, strtointdef(getvalue('General', 'AktualLocation', '-1'), -1));
+    ComboBox1Change(Nil);
+    result := Start(Index_SetLocation);
+    exit;
   End;
   // Username für Groundspeak oder ID nicht definiert (Password nicht !!)
   a := getvalue('General', 'UserName', '');
   b := getvalue('General', 'UserID', '');
   If ((a = '') And (b = '')) Or (all And (wStep = Index_Groundspeak_Settings)) Then Begin
-    If id_yes = Application.MessageBox(pchar(R_Do_you_want_to_edit_your_groundspeak_account_settings), PChar(R_Question), mb_YesNo Or MB_ICONQUESTION) Then Begin
-      edit2.Text := a;
-      edit3.Text := b;
-      result := Start(Index_Groundspeak_Settings);
-      exit;
-    End
-    Else Begin
-      If (a = '') And (b = '') Then Begin
-        setvalue('General', 'UserName', 'Dummy_Delete_me');
-        setvalue('General', 'UserID', '0');
-        setvalue('General', 'Logcount', '0');
-      End;
-      wStep := Index_Groundspeak_Settings + 1;
-    End;
+    edit2.Text := a;
+    edit3.Text := b;
+    result := Start(Index_Groundspeak_Settings);
+    exit;
   End
   Else Begin
     If (a = '') Or (b = '') Then Begin
@@ -732,16 +784,10 @@ Begin
   If (a <> '') And (b <> '') Then Begin
     // Der User plant online Logging zu verwenden
     If (getvalue('General', 'Logcount', '-1') = '-1') Or (all And (wStep = Index_logCount)) Then Begin // Hat der User bereits logs
-      If id_yes = Application.MessageBox(pchar(R_Do_you_want_to_edit_the_logcounts_settings), PChar(R_Question), mb_YesNo Or MB_ICONQUESTION) Then Begin
-        edit4.Text := getvalue('General', 'Logcount', '0');
-        edit9.Text := getvalue('General', 'LogCountFormat', '# %d');
-        result := Start(Index_logCount);
-        exit;
-      End
-      Else Begin
-        If getvalue('General', 'Logcount', '-1') = '-1' Then setvalue('General', 'Logcount', '0');
-        wStep := Index_logCount + 1;
-      End;
+      edit4.Text := getvalue('General', 'Logcount', '0');
+      edit9.Text := getvalue('General', 'LogCountFormat', '# %d');
+      result := Start(Index_logCount);
+      exit;
     End;
   End;
   // GPS Settings
@@ -749,94 +795,68 @@ Begin
   a := a + inttostr(ord(getvalue('GPSPOI', 'Count', '0') = '0'));
   a := a + inttostr(ord(GetValue('GPSImport', 'Count', '0') = '0'));
   If (pos('1', a) <> 0) Or (all And (wStep = Index_GPS_Settings)) Then Begin // Nichts zum Importieren / Exportieren definiert
-    If id_yes = Application.MessageBox(pchar(R_Do_You_want_To_edit_a_GPS_settings), PChar(R_Question), mb_YesNo Or MB_ICONQUESTION) Then Begin
-      edit13.text := getvalue('General', 'GPSBabelFolder', '');
-      edit8.text := '';
-      Edit12.Text := '';
-      // GGZ Export Verzeichnisse
-      ComboBox2.Items.Clear;
-      ComboBox2.Text := '';
-      j := strtointdef(getvalue('GPSExport', 'Count', '0'), 0);
-      For i := 0 To j - 1 Do Begin
-        ComboBox2.Items.Add(getValue('GPSExport', 'Folder' + inttostr(i), ''));
-      End;
-      If ComboBox2.Items.Count <> 0 Then Begin
-        ComboBox2.ItemIndex := 0;
-        edit8.text := getvalue('GPSExport', 'Name0', '0');
-      End;
-      // POI Verzeichnisse
-      ComboBox6.Items.Clear;
-      ComboBox6.Text := '';
-      j := strtoint(getvalue('GPSPOI', 'Count', '0'));
-      ComboBox6.Clear;
-      For i := 0 To j - 1 Do Begin
-        ComboBox6.Items.Add(getvalue('GPSPOI', 'Folder' + inttostr(i), ''));
-      End;
-      If ComboBox6.Items.Count <> 0 Then Begin
-        ComboBox6.ItemIndex := 0;
-      End;
-      CheckBox1.Checked := false;
-      j := strtoint(GetValue('Scripts', 'Count', '0'));
-      ComboBox7.Items.Clear;
-      ComboBox7.Text := '';
-      For i := 0 To j - 1 Do Begin
-        ComboBox7.Items.Add(FromSQLString(GetValue('Scripts', 'Name' + inttostr(i), '- - -')));
-      End;
-      // Geocache Visits Orte
-      j := strtoint(GetValue('GPSImport', 'Count', '0'));
-      ComboBox3.Items.Clear;
-      ComboBox3.Text := '';
-      For i := 0 To j - 1 Do Begin
-        ComboBox3.Items.Add(FromSQLString(GetValue('GPSImport', 'Filename' + inttostr(i), '- - -')));
-      End;
-      If ComboBox3.Items.Count <> 0 Then Begin
-        ComboBox3.ItemIndex := 0;
-        edit12.text := getvalue('GPSImport', 'Name0', '0');
-      End;
-      result := Start(Index_GPS_Settings);
-      exit;
-    End
-    Else Begin
-      wStep := Index_Export_Spoiler + 1; // !! Bei Nein überspringen wir die Spoileranfrage ebenfalls (normalerweise stünde da Index_GPS_Settings + 1
-      If GetValue('GPSExport', 'Count', '0') = '0' Then Begin
-        setValue('GPSExport', 'Count', '-1');
-      End;
-      If getvalue('GPSPOI', 'Count', '0') = '0' Then Begin
-        setvalue('GPSPOI', 'Count', '-1');
-      End;
-      If GetValue('GPSImport', 'Count', '0') = '0' Then Begin
-        setValue('GPSImport', 'Count', '-1');
-      End;
-      If strtoint(GetValue('GPSSpoilerExport', 'Count', '0')) = 0 Then Begin
-        SetValue('GPSSpoilerExport', 'Count', '-1');
-      End;
+    edit13.text := getvalue('General', 'GPSBabelFolder', '');
+    edit8.text := '';
+    Edit12.Text := '';
+    // GGZ Export Verzeichnisse
+    ComboBox2.Items.Clear;
+    ComboBox2.Text := '';
+    j := strtointdef(getvalue('GPSExport', 'Count', '0'), 0);
+    For i := 0 To j - 1 Do Begin
+      ComboBox2.Items.Add(getValue('GPSExport', 'Folder' + inttostr(i), ''));
     End;
+    If ComboBox2.Items.Count <> 0 Then Begin
+      ComboBox2.ItemIndex := 0;
+      edit8.text := getvalue('GPSExport', 'Name0', '0');
+    End;
+    // POI Verzeichnisse
+    ComboBox6.Items.Clear;
+    ComboBox6.Text := '';
+    j := strtoint(getvalue('GPSPOI', 'Count', '0'));
+    ComboBox6.Clear;
+    For i := 0 To j - 1 Do Begin
+      ComboBox6.Items.Add(getvalue('GPSPOI', 'Folder' + inttostr(i), ''));
+    End;
+    If ComboBox6.Items.Count <> 0 Then Begin
+      ComboBox6.ItemIndex := 0;
+    End;
+    CheckBox1.Checked := false;
+    j := strtoint(GetValue('Scripts', 'Count', '0'));
+    ComboBox7.Items.Clear;
+    ComboBox7.Text := '';
+    For i := 0 To j - 1 Do Begin
+      ComboBox7.Items.Add(FromSQLString(GetValue('Scripts', 'Name' + inttostr(i), '- - -')));
+    End;
+    // Geocache Visits Orte
+    j := strtoint(GetValue('GPSImport', 'Count', '0'));
+    ComboBox3.Items.Clear;
+    ComboBox3.Text := '';
+    For i := 0 To j - 1 Do Begin
+      ComboBox3.Items.Add(FromSQLString(GetValue('GPSImport', 'Filename' + inttostr(i), '- - -')));
+    End;
+    If ComboBox3.Items.Count <> 0 Then Begin
+      ComboBox3.ItemIndex := 0;
+      edit12.text := getvalue('GPSImport', 'Name0', '0');
+    End;
+    result := Start(Index_GPS_Settings);
+    exit;
   End;
   // Spoiler Settings, !! Achtung !! nutzt intialisiertes a von GPS-Settings
   If (pos('0', a) <> 0) Or (all And (wStep = Index_Export_Spoiler)) Then Begin // Nichts zum Importieren / Exportieren definiert
     If (strtoint(getvalue('GPSSpoilerExport', 'Count', '0')) = 0) Or (all And (wStep = Index_Export_Spoiler)) Then Begin
-      If id_yes = Application.MessageBox(pchar(R_Do_You_want_To_edit_spoiler_downloading_settings), PChar(R_Question), mb_YesNo Or MB_ICONQUESTION) Then Begin
-        edit10.text := '';
-        ComboBox8.Clear;
-        ComboBox8.Text := '';
-        j := strtoint(GetValue('GPSSpoilerExport', 'Count', '0'));
-        For i := 0 To j - 1 Do Begin
-          ComboBox8.Items.Add(FromSQLString(GetValue('GPSSpoilerExport', 'Folder' + inttostr(i), '- - -')));
-        End;
-        If ComboBox8.Items.Count <> 0 Then Begin
-          ComboBox8.ItemIndex := 0;
-          edit10.text := getvalue('GPSSpoilerExport', 'Name0', '');
-        End;
-        result := Start(Index_Export_Spoiler);
-        exit;
-      End
-      Else Begin
-        // Der user will keine Spoiler Downloads haben, also Legen wir einen Dummy an, damit die Frage nie wieder kommt
-        If strtoint(GetValue('GPSSpoilerExport', 'Count', '0')) = 0 Then Begin
-          SetValue('GPSSpoilerExport', 'Count', '-1');
-        End;
-        wStep := Index_Export_Spoiler + 1;
+      edit10.text := '';
+      ComboBox8.Clear;
+      ComboBox8.Text := '';
+      j := strtoint(GetValue('GPSSpoilerExport', 'Count', '0'));
+      For i := 0 To j - 1 Do Begin
+        ComboBox8.Items.Add(FromSQLString(GetValue('GPSSpoilerExport', 'Folder' + inttostr(i), '- - -')));
       End;
+      If ComboBox8.Items.Count <> 0 Then Begin
+        ComboBox8.ItemIndex := 0;
+        edit10.text := getvalue('GPSSpoilerExport', 'Name0', '');
+      End;
+      result := Start(Index_Export_Spoiler);
+      exit;
     End;
   End;
   (*
