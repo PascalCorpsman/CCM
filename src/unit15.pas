@@ -190,6 +190,7 @@ Type
     fOnlineViewer: TOnlineViewer;
     renderedCached: Integer;
     fRoute: Array Of TVector2;
+    fStopRecording: Boolean; // True = die Routenaufzeichnung soll abgebrochen werden
 
     mv: TMapViewer;
     Procedure CenterCaches(Sender: TObject);
@@ -272,7 +273,7 @@ Begin
   caption := 'Map preview'; // Sollte eigentlich nie angezeigt werden, aber wenn Windows mal wieder nicht mit dem Laden hinter her kommt, dann schon ...
   mv := TMapViewer.create(OpenGLControl1);
   mv.CacheFolder := GetMapCacheDir();
-  mv.ScrollGrid := strtoint(GetValue('General', 'MapPreviewScrollGrid', '1'));
+  mv.ScrollGrid := strtointdef(GetValue('General', 'MapPreviewScrollGrid', '1'), 1);
   // Init dglOpenGL.pas , Teil 1
   If Not InitOpenGl Then Begin
     showmessage(R_Error_could_not_init_dglOpenGL_pas);
@@ -305,6 +306,7 @@ End;
 Procedure TForm15.Button10Click(Sender: TObject);
 Begin
   // Stop any loading
+  fStopRecording := true; // Eine laufende Routenaufzeichnung schaltet sonst CheckBox3 gleich wieder ein
   fOnlineViewer.EnableDownloading := false;
   fOnlineViewer.EnableLABDownloading := false;
   CheckBox3.Checked := false;
@@ -368,19 +370,20 @@ Begin
     End;
   End;
   t := GetTickCount64;
+  fStopRecording := false;
   startZoom := mv.Zoom;
   StartPos := mv.GetMouseMapLongLat(OpenGLControl1.ClientWidth Div 2, OpenGLControl1.ClientHeight Div 2);
   CheckBox3.Checked := false;
   i := 0;
   s := format('%.7d', [GridStep * 500]); // halbe Gridstep * 1000
   EncodeKoordinate(step, copy(s, 1, 2), copy(s, 3, 2), copy(s, 5, 3)); // Halbe Schrittweite, mit derer uonlineviewer die Vieports Puffert.
-  While i < high(fRoute) Do Begin
+  While (i < high(fRoute)) And (Not fStopRecording) Do Begin
     ap := v2(fRoute[i].X, fRoute[i].y);
     np := v2(fRoute[i + 1].X, fRoute[i + 1].y);
     d := np - ap;
     dn := NormV2(d) * step;
     p := ap;
-    While LenV2(ap - p) < lenv2(d) Do Begin
+    While (LenV2(ap - p) < lenv2(d)) And (Not fStopRecording) Do Begin
       mv.Zoom := zoom;
       lat := p.x;
       lon := p.y;
@@ -392,9 +395,11 @@ Begin
     inc(i);
   End;
   // Ganz zum Schluß den Letzten Punkt noch mal anfahren
-  lat := fRoute[high(froute)].X;
-  lon := fRoute[high(froute)].y;
-  mv.CenterLongLat(lat, lon);
+  If Not fStopRecording Then Begin
+    lat := fRoute[high(froute)].X;
+    lon := fRoute[high(froute)].y;
+    mv.CenterLongLat(lat, lon);
+  End;
   OpenGLControl1.Invalidate;
   // Wir Sind Fertig, springen nun wieder die Ursprungsansicht an
   CheckBox3.Checked := false;
@@ -477,11 +482,16 @@ Var
 Begin
   // Import Route
   If OpenDialog1.Execute Then Begin
-    CheckBox3.Checked := false;
-    CheckBox10.Checked := true;
     f := TFileStream.Create(OpenDialog1.FileName, fmOpenRead);
     ver := 0; // Die Dateiversion
     f.read(ver, sizeof(RouteFileVersion));
+    If (ver = 0) Or (ver > RouteFileVersion) Then Begin
+      showmessage(R_Error_invalid_Fileversion);
+      f.free;
+      exit;
+    End;
+    CheckBox3.Checked := false;
+    CheckBox10.Checked := true;
     // Viewport Einstellungen
     i := 14;
     f.read(i, SizeOf(i));
@@ -996,6 +1006,7 @@ End;
 Procedure TForm15.MenuItem19Click(Sender: TObject);
 Var
   ic, i: Integer;
+  flag: TGraphikItem;
   img: TImageInfoRecord;
   c: String;
 Begin
@@ -1004,6 +1015,7 @@ Begin
   SQLTransaction.Commit;
   For i := 0 To mv.ImageCount - 1 Do Begin
     img := mv.Image[i];
+    If img.ImageIndex.Image <> flag.Image Then Continue; // Userpoints und Wegpunkte haben kein Flag, deren Bild muss bleiben
     If pos(':', img.MetaInfo) <> 0 Then Begin
       c := copy(img.MetaInfo, 1, pos(':', img.MetaInfo) - 1);
     End
@@ -1080,6 +1092,8 @@ Begin
       'or c.name like "%' + ToSQLString(trim(value)) + '%"');
     res := Nil;
     If Not SQLQuery.EOF Then Begin
+      SQLQuery.Last; // Erst danach stimmt RecordCount, sonst sind es maximal die ersten 10
+      SQLQuery.First;
       setlength(res, SQLQuery.RecordCount);
       For i := 0 To SQLQuery.RecordCount - 1 Do Begin
         // Es gibt was zum auslesen
@@ -1087,8 +1101,8 @@ Begin
         res[i].lon := SQLQuery.Fields[1].AsFloat;
         res[i].clat := SQLQuery.Fields[2].AsFloat;
         res[i].clon := SQLQuery.Fields[3].AsFloat;
-        res[i].n := SQLQuery.Fields[4].AsString;
-        res[i].gc := SQLQuery.Fields[5].AsString;
+        res[i].n := FromSQLString(SQLQuery.Fields[4].AsString);
+        res[i].gc := FromSQLString(SQLQuery.Fields[5].AsString);
         SQLQuery.Next;
       End;
     End;
@@ -1210,6 +1224,7 @@ Begin
       inc(c);
     End;
   End;
+  sl.free;
   mv.EmptyTileCache;
   OpenGLControl1.Invalidate;
   showmessage(format(RF_Finished_deleted_files, [c]));
@@ -1220,6 +1235,7 @@ Var
   value: String;
   lat, lon: Double;
   sa: TStringArray;
+  b: Boolean;
 Begin
   // Center at coordinate
   value := '';
@@ -1229,7 +1245,7 @@ Begin
     If (pos('N', value) <> 0) Or (pos('S', value) <> 0) Then Begin
       // Annahme einer DEG Koordinate
       If Not StringToCoord(value, lat, lon) Then Begin
-        showmessage(RF_Error_unable_to_decode_location);
+        showmessage(format(RF_Error_unable_to_decode_location, [value, '']));
         exit;
       End;
     End
@@ -1244,12 +1260,15 @@ Begin
         value := StringReplace(value, ',,', ',', [rfReplaceAll]);
       End;
       sa := value.Split(',');
-      If length(sa) <> 4 Then Begin
-        showmessage(RF_Error_unable_to_decode_location);
+      b := false;
+      Case length(sa) Of
+        2: b := TryStrToFloat(sa[0], lat, DefFormat) And TryStrToFloat(sa[1], lon, DefFormat); // Ohne Nachkommastellen
+        4: b := TryStrToFloat(sa[0] + '.' + sa[1], lat, DefFormat) And TryStrToFloat(sa[2] + '.' + sa[3], lon, DefFormat);
+      End;
+      If Not b Then Begin
+        showmessage(format(RF_Error_unable_to_decode_location, [value, '']));
         exit;
       End;
-      lat := StrToFloat(sa[0] + FormatSettings.DecimalSeparator + sa[1]);
-      lon := StrToFloat(sa[2] + FormatSettings.DecimalSeparator + sa[3]);
     End;
     mv.Zoom := 14;
     mv.CenterLongLat(lon, lat);
@@ -1280,6 +1299,11 @@ Begin
     mv.ClearImagesOnCoords;
     cnt := 0;
     m.Read(cnt, sizeof(cnt));
+    If cnt <= 0 Then Begin // Leere Liste, da gibt es auch keine Mitte
+      m.free;
+      OpenGLControl1.Invalidate;
+      exit;
+    End;
     sx := 0;
     sy := 0;
     x := 0;
@@ -1469,6 +1493,7 @@ Begin
   result := false;
   CheckBox3.Checked := false; // Downloading erst mal deaktivieren
   CheckBox11.Checked := false; // Downloading erst mal deaktivieren
+  mv.ScrollGrid := strtointdef(GetValue('General', 'MapPreviewScrollGrid', '1'), 1); // Kann sich in den Optionen geändert haben
   // 1. Rauskriegen ob wir Premium sind oder nicht
   p := GCTGetServerParams();
   If p.UserInfo.Username = '' Then exit; // konnte die Infos nicht hohlen.
@@ -1664,12 +1689,17 @@ Begin
       If (img.MetaInfo <> '') Then Begin
         // Die Metainfo besteht entweder nur aus dem GC-Code oder aus GC-Code:GC description
         If pos(':', img.MetaInfo) <> 0 Then Begin
-          form13.OpenCache(copy(img.MetaInfo, 1, pos(':', img.MetaInfo) - 1));
+          s := copy(img.MetaInfo, 1, pos(':', img.MetaInfo) - 1);
         End
         Else Begin
-          form13.OpenCache(img.MetaInfo);
+          s := img.MetaInfo;
         End;
-        FormShowModal(form13, self);
+        If form13.OpenCache(s) Then Begin
+          FormShowModal(form13, self);
+        End
+        Else Begin
+          showmessage(R_Not_Existing);
+        End;
       End;
     End;
   End
@@ -1903,6 +1933,7 @@ Begin
       End;
       If form4.Abbrechen Then break;
     End;
+    If form4.Abbrechen Then break;
   End;
   SQLTransaction.Commit;
   form4.hide;
