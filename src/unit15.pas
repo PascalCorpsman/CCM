@@ -371,6 +371,7 @@ Begin
       exit;
     End;
   End;
+  If Not CheckLogin() Then exit; // Sonst käme die Frage nach dem Login bei jedem Schritt der Route
   t := GetTickCount64;
   fStopRecording := false;
   startZoom := mv.Zoom;
