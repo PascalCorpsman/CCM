@@ -1647,6 +1647,7 @@ Begin
     ltWebcamPhotoTaken: result := 'Webcam photo taken';
     ltUnattempted: result := 'Unattempted';
     ltDidNotFoundit: result := 'Didn''t find it';
+    ltWriteNote: result := 'Write note';
   Else Begin
       Raise Exception.Create('LogTypeToEnglishString, missing type (the logtype is not compatible with garmin logtypes).');
     End;
@@ -3933,10 +3934,11 @@ Var
   m2, m: TMemoryStream;
   p, si: int64;
   s, t, buffer: String;
-  c: WideChar;
+  c, c2: WideChar;
+  us: UnicodeString;
   inString: Boolean;
   b1, b2: Byte;
-  i, j: Integer;
+  i: Integer;
 Begin
   result := Nil;
   If Not FileExistsUTF8(Filename) Then exit;
@@ -3987,14 +3989,8 @@ Begin
         For i := 0 To sl.count - 1 Do Begin
           s := trim(sl[i]);
           If s <> '' Then Begin // Das Merkwürdige IOS CRT wird als immer eine Leere Zeile interpretiert, die wird hier ignoriert
-            For j := 1 To UTF8Length(s) Do Begin
-              c := UTF8ToUTF16(UTF8Copy(s, j, 1))[1];
-              m.Write(c, sizeof(c));
-            End;
-            c := UTF8ToUTF16(#13)[1];
-            m.Write(c, sizeof(c));
-            c := UTF8ToUTF16(#10)[1];
-            m.Write(c, sizeof(c));
+            us := UTF8ToUTF16(s + #13#10);
+            m.Write(us[1], length(us) * sizeof(us[1]));
           End;
         End;
         sl.free;
@@ -4005,18 +4001,36 @@ Begin
       End;
     End;
   End;
-  si := m.Size;
+  // Die letzte Zeile muss nicht zwingend mit einem Zeilenumbruch enden
   p := m.position;
+  c := #10;
+  m.Position := m.Size;
+  m.Write(c, sizeof(c));
+  m.Position := p;
+  si := m.Size;
   s := '';
   c := #0;
   inString := false;
   While p < si Do Begin
     m.read(c, sizeof(c));
     inc(p, sizeof(c));
-    t := UTF16ToUTF8(c);
+    If (c >= #$D800) And (c <= #$DBFF) And (p < si) Then Begin // Zeichen außerhalb der BMP (z.B. Smileys) bestehen aus 2 WideChars
+      m.read(c2, sizeof(c2));
+      inc(p, sizeof(c2));
+      us := c;
+      us := us + c2;
+      t := UTF16ToUTF8(us);
+    End
+    Else Begin
+      t := UTF16ToUTF8(c);
+    End;
     If t = '"' Then
       inString := Not inString;
     If (t = #10) And (Not inString) Then Begin
+      If trim(s) = '' Then Begin // Leerzeilen sind keine Logs
+        s := '';
+        Continue;
+      End;
       Try
         buffer := s;
         setlength(result, high(Result) + 2);
@@ -4058,59 +4072,44 @@ Function SaveFieldNotesToFile(Const Filename: String; Data: TFieldNoteList
 Var
   m: TMemoryStream;
   f: TFileStream;
-  i, j: integer;
-  c: WideChar;
+  i: integer;
+  us: UnicodeString;
   s: String;
   b: Byte;
 Begin
   result := false;
+  m := TMemoryStream.Create;
   Try
-    m := TMemoryStream.Create;
     // BOM schreiben
     b := $FF;
     m.Write(b, sizeof(b));
     b := $FE;
     m.Write(b, sizeof(b));
     For i := 0 To high(Data) Do Begin
-      data[i].GC_Code := data[i].GC_Code + ',';
-      For j := 1 To UTF8Length(data[i].GC_Code) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].GC_Code, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
-      data[i].Date := data[i].Date + ',';
-      For j := 1 To UTF8Length(data[i].Date) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].Date, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
+      s := data[i].GC_Code + ',' + data[i].Date + ',';
       // Wenn ein "Problem" existiert, muss beim Export wieder ein NM gemacht werden, sonst würde das verloren gehen..
       If data[i].reportProblem <> rptNoProblem Then Begin
-        s := LogTypeToEnglishString(ltNeedsMaintenance) + ',';
+        s := s + LogTypeToEnglishString(ltNeedsMaintenance) + ',';
       End
       Else Begin
-        s := LogTypeToEnglishString(data[i].Logtype) + ',';
-      End;
-      For j := 1 To UTF8Length(s) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(s, j, 1))[1];
-        m.Write(c, SizeOf(c));
+        s := s + LogTypeToEnglishString(data[i].Logtype) + ',';
       End;
       // Wir haben ja einen Kommatext, also muss aus " wieder ein "" werden.
-      data[i].Comment := '"' + Stringreplace(data[i].Comment, '"', '""', [rfReplaceAll]) + '"'#13#10;
-      For j := 1 To UTF8Length(data[i].Comment) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].Comment, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
+      s := s + '"' + Stringreplace(data[i].Comment, '"', '""', [rfReplaceAll]) + '"'#13#10;
+      us := UTF8ToUTF16(s);
+      m.Write(us[1], length(us) * SizeOf(us[1]));
     End;
     m.Position := 0;
     f := TFileStream.Create(Filename, fmCreate Or fmOpenWrite);
     f.CopyFrom(m, m.Size);
     f.free;
-    m.free;
     result := true;
   Except
     On e: Exception Do Begin
       ShowMessage(e.Message);
     End;
   End;
+  m.free;
 End;
 
 Function CreateNewTBDatabase(Const Filename: String): Boolean;
