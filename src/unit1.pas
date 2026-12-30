@@ -835,8 +835,10 @@ Begin
           End;
         End;
     Else Begin // unbekannter Fehler
+        If Form4.Visible Then form4.Hide;
         self.Enabled := true;
-        exit; //Todo: Wäre da eine Fehlermeldung nicht besser ?
+        showmessage(R_Unable_to_create_workdir);
+        exit;
       End;
     End;
     If Form4.Abbrechen Then Begin
@@ -970,14 +972,16 @@ Begin
     setvalue('General', 'UserName', form3.edit1.text);
     setvalue('General', 'UserID', form3.edit3.text);
     setvalue('General', 'CachesPerGPXContainer', form3.edit2.text);
-    setvalue('General', 'AktualLocation', inttostr(form3.ComboBox1.ItemIndex));
+    If form3.ComboBox1.ItemIndex <> -1 Then Begin // Nichts ausgewählt => das "-2 = Aus" des Wizards muss erhalten bleiben
+      setvalue('General', 'AktualLocation', inttostr(form3.ComboBox1.ItemIndex));
+    End;
     Setvalue('General', 'Logcount', inttostr(strtointdef(form3.edit4.text, 0)));
     setvalue('General', 'ProxyHost', form3.edit5.text);
     setvalue('General', 'ProxyPort', form3.edit6.text);
     setvalue('General', 'ProxyUser', form3.edit7.text);
     setvalue('General', 'ProxyPass', form3.edit8.text);
     setvalue('General', 'LogCountFormat', form3.edit9.text);
-    Setvalue('General', 'MapPreviewScrollGrid', inttostr(strtointdef(form3.edit9.text, 1)));
+    Setvalue('General', 'MapPreviewScrollGrid', inttostr(strtointdef(form3.edit10.text, 1)));
     setvalue('General', 'Password', form3.edit11.text);
     setvalue('General', 'GPSBabelFolder', form3.edit12.text);
     setValue('General', 'NeverUseHTMLRenderer', inttostr(ord(form3.CheckBox1.Checked)));
@@ -1453,7 +1457,7 @@ Begin
       If trim(data.UserNote) <> '' Then Begin
         // Übernehmen der Usernote
         StartSQLQuery('Select note from caches where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
-        If SQLQuery.EOF Then exit;
+        If SQLQuery.EOF Then Continue; // Darf eigentlich nicht vorkommen, die Dose kommt ja aus der Tabelle
         un := trim(FromSQLString(SQLQuery.Fields[0].AsString));
         If un <> Data.UserNote Then Begin
           cr := unrOK;
@@ -1473,7 +1477,7 @@ Begin
                  *)
                 //If (cr = unrAbort) Or (cr = unrError) Then Continue;
                 If cr = unrOKAll Then AutoOK := true;
-                If cr = unrOKAppendAll Then AutoOK := true;
+                If cr = unrOKAppendAll Then AutoAppendOK := true;
               End;
             End;
           End;
@@ -2227,6 +2231,7 @@ Var
 Begin
   result := false;
   NewSearch := trim(NewSearch);
+  If NewSearch = '' Then exit; // Leere Suchanfragen würden die echten nach und nach raus schieben
   // Gibt es die Suchanfrage bereits ?
   For i := 0 To ComboBox2.Items.Count - 1 Do Begin
     If lowercase(NewSearch) = lowercase(ComboBox2.Items[i]) Then Begin
@@ -4657,7 +4662,8 @@ Begin
     If key = VK_S Then Begin // Forward Set Custom Flag
       MenuItem62Click(Nil);
     End;
-    If key = VK_C Then Begin // Forwart Cleat Custom Flag
+    // Ist im Suchfeld Text markiert, dann will der Benutzer diesen kopieren und nicht die Markierungen löschen
+    If (key = VK_C) And Not ((Sender = ComboBox2) And (ComboBox2.SelLength > 0)) Then Begin // Forwart Cleat Custom Flag
       MenuItem63Click(Nil);
     End;
   End;
