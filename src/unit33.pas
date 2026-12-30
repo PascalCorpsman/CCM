@@ -248,7 +248,7 @@ Var
   i: integer;
 Begin
   // Select
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[ColTBSelected, i] := '1';
   End;
   Calculate_Selection_Count();
@@ -259,7 +259,7 @@ Var
   i: integer;
 Begin
   // DeSelect
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[ColTBSelected, i] := '0';
   End;
   Calculate_Selection_Count();
@@ -443,7 +443,7 @@ Begin
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     If StringGrid1.Cells[ColTBSelected, i] = '1' Then Begin
       If trim(StringGrid1.Cells[ColTBComment, i]) = '' Then Begin
-        ShowMessage(format(RF_Discovering_a_TB_with_no_comment_will_fail_Please_unselect_or_write_a_comment, [StringGrid1.Cells[ColTBSelected, i]]));
+        ShowMessage(format(RF_Discovering_a_TB_with_no_comment_will_fail_Please_unselect_or_write_a_comment, [StringGrid1.Cells[ColTBCode, i]]));
         exit;
       End;
     End;
@@ -513,15 +513,14 @@ Var
   ls: TTravelbugRecord;
 Begin
   // Add to list
-  Button2.Enabled := false;
-  Button8.Enabled := false;
-  edit1.Enabled := false;
   If trim(edit1.text) = '' Then Begin
     ShowMessage(R_No_TB_Codes_entered);
-    edit1.Enabled := true;
     edit1.SetFocus;
     exit;
   End;
+  Button2.Enabled := false;
+  Button8.Enabled := false;
+  edit1.Enabled := false;
   s := edit1.text + ',';
   s := FilterStringForValidChars(uppercase(s), '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ', ',');
   inlist := '';
@@ -581,6 +580,10 @@ Begin
         If (ls.LogState = TTBLogState.lsNotExisting) Then Begin
           If Not GCTGetTBLogRecord(t, ls) Then Begin
             // Wenn der TB nicht geladen werden kann, konnten wir uns nicht Einloggen => Abbruch
+            StringGrid1.RowCount := StringGrid1.RowCount - 1; // Die Zeile hat keine Daten bekommen
+            If form4.Visible Then form4.Hide;
+            Button2.Enabled := true;
+            Button8.Enabled := true;
             edit1.Enabled := true;
             edit1.SetFocus;
             showmessage(format(RF_Could_not_log_in_Error, [GCTGetLastError()]));
@@ -673,6 +676,7 @@ Begin
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[ColTBSelected, i] := '1';
   End;
+  Calculate_Selection_Count();
   edit1.SetFocus;
 End;
 
@@ -684,6 +688,7 @@ Begin
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[ColTBSelected, i] := '0';
   End;
+  Calculate_Selection_Count();
   edit1.SetFocus;
 End;
 
@@ -739,6 +744,8 @@ Begin
       StringGrid1.DeleteRow(i);
     End;
   End;
+  row := 0; // Die gemerkte Zeile kann es nicht mehr geben
+  Calculate_Selection_Count();
   edit1.SetFocus;
 End;
 
