@@ -2429,17 +2429,21 @@ Begin
     SQLTransaction1.Commit; // -- Es bleibt zu Prüfen ob man sich das sparen kann, dann ginge es schneller ...
     // 2. Die Spalte Light Löschen gemäß https://www.sqlite.org/lang_altertable.html
     // Neue korreckte Tabelle erstellen
-    CommitSQLTransactionQuery(format(CreateTableCachesCMD, ['caches_new']));
-    cl := GetAllColumsFromTable('caches_new');
-    cl.Delimiter := ',';
-    // Copy data
-    CommitSQLTransactionQuery('Insert into caches_new (' + cl.DelimitedText + ') select ' + cl.DelimitedText + ' from caches');
-    // Drop old table
-    CommitSQLTransactionQuery('Drop table caches');
-    // Rename new into old
-    CommitSQLTransactionQuery('Alter Table caches_new rename to caches');
-    SQLTransaction1.Commit;
-    cl.free;
+    If CommitSQLTransactionQuery(format(CreateTableCachesCMD, ['caches_new'])) Then Begin
+      cl := GetAllColumsFromTable('caches_new');
+      cl.Delimiter := ',';
+      // Copy data, die alte Tabelle darf nur gelöscht werden, wenn das auch geklappt hat
+      If CommitSQLTransactionQuery('Insert into caches_new (' + cl.DelimitedText + ') select ' + cl.DelimitedText + ' from caches') Then Begin
+        // Drop old table
+        If CommitSQLTransactionQuery('Drop table caches') Then Begin
+          // Rename new into old
+          If CommitSQLTransactionQuery('Alter Table caches_new rename to caches') Then Begin
+            SQLTransaction1.Commit;
+          End;
+        End;
+      End;
+      cl.free;
+    End;
   End;
   // Ab Version 2.47 macht die Funktion ToSQLString aus "-" ein +5 -> Damit werden "Multi-Cache" typen ungültig
   StartSQLQuery('Select count(*) from caches where g_type = "Multi-cache"');
