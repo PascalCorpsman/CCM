@@ -17,14 +17,14 @@ object Form38: TForm38
     Caption = 'Select trackables by '
   end
   object Label2: TLabel
-    Left = 24
+    Left = 10
     Height = 15
     Top = 32
     Width = 35
     Caption = 'Owner'
   end
   object Label3: TLabel
-    Left = 24
+    Left = 10
     Height = 15
     Top = 64
     Width = 71
@@ -136,7 +136,7 @@ object Form38: TForm38
     TabOrder = 6
   end
   object Label7: TLabel
-    Left = 24
+    Left = 10
     Height = 15
     Top = 94
     Width = 28

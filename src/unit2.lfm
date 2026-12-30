@@ -2,11 +2,11 @@ object Form2: TForm2
   Left = 236
   Height = 84
   Top = 127
-  Width = 178
+  Width = 318
   BorderIcons = [biSystemMenu]
   Caption = 'Form2'
   ClientHeight = 84
-  ClientWidth = 178
+  ClientWidth = 318
   OnCreate = FormCreate
   Position = poScreenCenter
   LCLVersion = '1.5'
@@ -14,7 +14,7 @@ object Form2: TForm2
     Left = 8
     Height = 27
     Top = 8
-    Width = 163
+    Width = 303
     OnKeyPress = Edit1KeyPress
     TabOrder = 0
     Text = 'Edit1'
@@ -29,7 +29,7 @@ object Form2: TForm2
     TabOrder = 1
   end
   object Button2: TButton
-    Left = 96
+    Left = 236
     Height = 25
     Top = 48
     Width = 75

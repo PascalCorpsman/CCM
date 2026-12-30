@@ -2,10 +2,10 @@ object Form30: TForm30
   Left = 309
   Height = 192
   Top = 116
-  Width = 560
+  Width = 700
   Caption = 'Form30'
   ClientHeight = 192
-  ClientWidth = 560
+  ClientWidth = 700
   OnCreate = FormCreate
   Position = poScreenCenter
   LCLVersion = '2.3.0.0'
@@ -13,7 +13,7 @@ object Form30: TForm30
     Left = 8
     Height = 105
     Top = 8
-    Width = 541
+    Width = 681
     Anchors = [akTop, akLeft, akRight, akBottom]
     AutoFill = True
     Caption = ' Select colums to export '
@@ -52,7 +52,7 @@ object Form30: TForm30
     Left = 8
     Height = 25
     Top = 120
-    Width = 541
+    Width = 681
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'Export'
     OnClick = Button1Click
@@ -62,7 +62,7 @@ object Form30: TForm30
     Left = 8
     Height = 25
     Top = 158
-    Width = 541
+    Width = 681
     Anchors = [akLeft, akRight, akBottom]
     Caption = 'OK'
     OnClick = Button2Click

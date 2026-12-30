@@ -358,6 +358,7 @@ Type
     Form1ShowOnce: Boolean;
     Procedure LoadAndApplyLanguage;
     Procedure OnUnhandledException(Sender: TObject; E: Exception);
+    Procedure OnFormVisibleChanged(Sender: TObject; Form: TCustomForm);
     Procedure UpdateResultCallback(AlwaysShowResult: Boolean;
       OnlineVersions: TVersionArray);
     Function DistanceFilterValue: Double; // Der Wert aus Edit2 als Zahl
@@ -504,6 +505,7 @@ Uses
   unit43, // Online User Note Diff Dialog
   unit44, // Online Corrected Koord Diff Dialog
   ugctoolwrapper, // Online Logger
+  uformlayout, // Passt die Formulare an die Textbreiten an
   LazFileUtils, LCLIntf, Laz2_DOM, laz2_XMLwrite, lazutf8, IpHtml, math, LCLType,
   ugpx2ggz, zipper, UTF8Process, Clipbrd{$IFDEF Linux}, sqlite3dyn{$ENDIF};
 
@@ -2078,6 +2080,12 @@ Begin
     self.Enabled := true;
   End;
   Application.ShowException(E);
+End;
+
+Procedure TForm1.OnFormVisibleChanged(Sender: TObject; Form: TCustomForm);
+Begin
+  // Je nach Sprache und Plattform sind die Texte breiter als im Formulardesigner
+  If Form.Visible Then FitFormTexts(Form);
 End;
 
 Procedure TForm1.UpdateResultCallback(AlwaysShowResult: Boolean;
@@ -4371,6 +4379,7 @@ End;
 Procedure TForm1.FormCreate(Sender: TObject);
 Begin
   Application.AddOnExceptionHandler(@OnUnhandledException);
+  Screen.AddHandlerFormVisibleChanged(@OnFormVisibleChanged);
   uccm.Initccm(false); // Initialisieren der uccm.pas
 {$IFDEF Linux}
   // "libsqlite3.so" gibt es nur mit den Entwicklerpaketen, die ".so.0" hat jede Distribution
@@ -4446,6 +4455,7 @@ Begin
   If Form1ShowOnce Then Begin
     Form1ShowOnce := false;
     LoadAndApplyLanguage;
+    FitFormTexts(self);
     (*
      * Die Sprach Abhängigen Sachen dürfen natürlich erst nach dem Laden der Sprache gemacht werden.
      *)

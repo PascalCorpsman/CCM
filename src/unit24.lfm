@@ -532,7 +532,7 @@ object Form24: TForm24
     Caption = 'Select query'
   end
   object Button1: TButton
-    Left = 112
+    Left = 140
     Height = 25
     Top = 466
     Width = 128
@@ -542,7 +542,7 @@ object Form24: TForm24
     TabOrder = 2
   end
   object Button2: TButton
-    Left = 112
+    Left = 140
     Height = 25
     Top = 498
     Width = 128
@@ -575,17 +575,17 @@ object Form24: TForm24
     Left = 344
     Height = 25
     Top = 466
-    Width = 144
+    Width = 174
     Anchors = [akRight, akBottom]
     Caption = 'Save query as '
     OnClick = Button5Click
     TabOrder = 6
   end
   object Edit1: TEdit
-    Left = 496
+    Left = 526
     Height = 25
     Top = 466
-    Width = 344
+    Width = 314
     Anchors = [akRight, akBottom]
     TabOrder = 7
     Text = 'Edit1'
@@ -611,10 +611,10 @@ object Form24: TForm24
     TabOrder = 9
   end
   object Button7: TButton
-    Left = 256
+    Left = 272
     Height = 25
     Top = 480
-    Width = 75
+    Width = 66
     Anchors = [akLeft, akBottom]
     Caption = 'Help'
     OnClick = Button7Click

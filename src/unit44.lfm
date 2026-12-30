@@ -2,10 +2,10 @@ object Form44: TForm44
   Left = 1461
   Height = 183
   Top = 289
-  Width = 690
+  Width = 750
   Caption = 'Form44'
   ClientHeight = 183
-  ClientWidth = 690
+  ClientWidth = 750
   OnCreate = FormCreate
   Position = poScreenCenter
   LCLVersion = '2.3.0.0'
@@ -27,7 +27,7 @@ object Form44: TForm44
     TabOrder = 1
   end
   object Button2: TButton
-    Left = 216
+    Left = 276
     Height = 25
     Top = 144
     Width = 225
@@ -36,7 +36,7 @@ object Form44: TForm44
     TabOrder = 2
   end
   object Button3: TButton
-    Left = 456
+    Left = 516
     Height = 25
     Top = 144
     Width = 225
@@ -55,7 +55,7 @@ object Form44: TForm44
     Left = 24
     Height = 25
     Top = 32
-    Width = 657
+    Width = 717
     ReadOnly = True
     TabOrder = 4
     Text = 'Edit1'
@@ -71,7 +71,7 @@ object Form44: TForm44
     Left = 24
     Height = 25
     Top = 96
-    Width = 657
+    Width = 717
     TabOrder = 5
     Text = 'Edit2'
   end

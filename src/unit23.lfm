@@ -2,10 +2,10 @@ object Form23: TForm23
   Left = 248
   Height = 400
   Top = 121
-  Width = 644
+  Width = 694
   Caption = 'Form23'
   ClientHeight = 400
-  ClientWidth = 644
+  ClientWidth = 694
   OnCreate = FormCreate
   Position = poScreenCenter
   LCLVersion = '2.1.0.0'
@@ -13,7 +13,7 @@ object Form23: TForm23
     Left = 8
     Height = 168
     Top = 8
-    Width = 547
+    Width = 597
     Anchors = [akTop, akLeft, akRight, akBottom]
     ColCount = 2
     Columns = <    
@@ -34,7 +34,7 @@ object Form23: TForm23
     Left = 288
     Height = 25
     Top = 204
-    Width = 128
+    Width = 153
     Anchors = [akLeft, akBottom]
     Caption = 'Add'
     OnClick = Button1Click
@@ -80,17 +80,17 @@ object Form23: TForm23
     ParentColor = False
   end
   object Button2: TButton
-    Left = 427
+    Left = 452
     Height = 25
     Top = 204
-    Width = 128
+    Width = 153
     Anchors = [akLeft, akBottom]
     Caption = 'Overwrite'
     OnClick = Button2Click
     TabOrder = 4
   end
   object Button3: TButton
-    Left = 560
+    Left = 610
     Height = 169
     Top = 8
     Width = 75
@@ -100,7 +100,7 @@ object Form23: TForm23
     TabOrder = 5
   end
   object Button4: TButton
-    Left = 560
+    Left = 610
     Height = 25
     Top = 368
     Width = 75
@@ -113,7 +113,7 @@ object Form23: TForm23
     Left = 8
     Height = 88
     Top = 240
-    Width = 547
+    Width = 597
     Anchors = [akLeft, akRight, akBottom]
     ColCount = 2
     Columns = <    
@@ -133,17 +133,17 @@ object Form23: TForm23
     Left = 288
     Height = 25
     Top = 336
-    Width = 128
+    Width = 153
     Anchors = [akLeft, akBottom]
     Caption = 'Add TB to Group'
     OnClick = Button5Click
     TabOrder = 8
   end
   object Button6: TButton
-    Left = 427
+    Left = 452
     Height = 25
     Top = 336
-    Width = 128
+    Width = 153
     Anchors = [akLeft, akBottom]
     Caption = 'Del TB from Group'
     OnClick = Button6Click
