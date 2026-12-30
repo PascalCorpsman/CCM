@@ -2908,19 +2908,29 @@ Var
   Imagespath: String;
   i: Integer;
   bm: TBitmap;
+  missing: String;
 Begin
   Imagespath := GetImagesDir();
+  missing := '';
   For i := 0 To high(POI_Types) Do Begin
-    If Not FileExistsUTF8(Imagespath + POI_Types[i].Bitmap) Then Begin
-      showmessage('Error could not open : ' + Imagespath + POI_Types[i].Bitmap);
-      Continue;
-    End;
     bm := TBitmap.Create;
-    bm.LoadFromFile(Imagespath + POI_Types[i].Bitmap);
+    If FileExistsUTF8(Imagespath + POI_Types[i].Bitmap) Then Begin
+      bm.LoadFromFile(Imagespath + POI_Types[i].Bitmap);
+    End
+    Else Begin
+      // Der Platz in der ImageList muss trotzdem belegt werden, sonst verschieben sich alle POI Bildchen
+      missing := missing + LineEnding + Imagespath + POI_Types[i].Bitmap;
+      bm.SetSize(ImageList1.Width, ImageList1.Height);
+      bm.Canvas.Brush.Color := clFuchsia;
+      bm.Canvas.FillRect(0, 0, bm.Width, bm.Height);
+    End;
     bm.TransparentColor := clFuchsia;
     bm.Transparent := true;
     ImageList1.Add(bm, Nil);
     bm.free;
+  End;
+  If missing <> '' Then Begin
+    showmessage(format(RF_Error_could_not_find, [missing]));
   End;
 End;
 
