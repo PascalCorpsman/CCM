@@ -74,7 +74,7 @@ Implementation
 
 {$R *.lfm}
 
-Uses unit1, Laz2_DOM, laz2_XMLwrite, lazutf8, LazFileUtils, LCLType, umapviewer, ulanguage;
+Uses unit1, Laz2_DOM, laz2_XMLwrite, lazutf8, LazFileUtils, LCLType, umapviewer, ulanguage, math;
 
 { TForm9 }
 
@@ -114,7 +114,7 @@ Var
   b: Boolean;
 Begin
   // Prüfen ob es den Eintrag schon gibt, und ggf übernehmen
-  k := strtoint(getvalue('GPSPOI', 'Count', '0'));
+  k := max(0, strtointdef(getvalue('GPSPOI', 'Count', '0'), 0)); // Der Wizard setzt den Zähler auf -1, wenn der User nicht gefragt werden will
   b := false;
   For j := 0 To k - 1 Do Begin
     If getvalue('GPSPOI', 'Folder' + inttostr(j), '') = ComboBox1.Text Then Begin
@@ -130,7 +130,7 @@ Begin
   End;
   // Der Eigentliche POI Export
   i := GetTickCount64;
-  ExportPOI(ComboBox1.Text);
+  If Not ExportPOI(ComboBox1.Text) Then exit; // Die Fehlermeldung kam schon
   i := GetTickCount64 - i;
   Showmessage(format(RF_Script_finished_in, [PrettyTime(i)], DefFormat));
 End;
