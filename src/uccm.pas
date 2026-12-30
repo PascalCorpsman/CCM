@@ -1046,6 +1046,7 @@ Var
   RefresStatsMethod: TRefresStatsMethod = Nil;
   DefFormat: TFormatSettings;
   VeryFirstStartofCCM: Boolean = false; // True, wenn der ccm das erste mal gestartet wird (ccm.ini nicht vorhanden)
+  SQLErrorCount: integer = 0; // Anzahl der fehlgeschlagenen CommitSQLTransactionQuery Aufrufe, bei jedem davon ist alles seit dem letzten SQLTransaction.Commit verworfen worden
 
 Procedure Initccm(Lazy: Boolean); // Initialisiert die internen Variablen und Strukturen (sowie die .ini Datei), im CCM mus lazy = false sein !!
 
@@ -1107,7 +1108,7 @@ Function TB_CommitSQLTransactionQuery(aText: String): Boolean;
  *)
 Function ImportGPXFile(Filename: String): integer;
 Function ImportZIPFile(Filename: String): integer;
-Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen
+Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen, -1 = Abbruch oder Fehler
 
 (*
  * Lädt einen Cache aus der Datenbank wenn Result.GC_Code = '' dann Fehler
@@ -2418,6 +2419,7 @@ Begin
   aText := StringReplace(aText, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.CommitSQLTransactionQuery(SQLQuery, aText, Nil);
   If Not result Then Begin
+    inc(SQLErrorCount);
     SQLTransaction.Rollback;
   End;
 End;
@@ -3391,10 +3393,11 @@ Var
   wpt, gpx: TDOMNode;
   Cache: TCache;
   Waypoint: TWaypoint;
-  wpts: integer;
+  Errors, wpts: integer;
 Begin
   result := 0;
   wpts := 0;
+  Errors := SQLErrorCount;
   If assigned(RefresStatsMethod) Then
     RefresStatsMethod(filename, result, wpts, true);
   // 1. Laden der Datei
@@ -3415,6 +3418,7 @@ Begin
           If assigned(RefresStatsMethod) Then
             If RefresStatsMethod(filename, result, wpts, false) Then Begin
               result := 0;
+              SQLTransaction.Rollback; // Die halbe Datei darf nicht mit dem nächsten Commit in der Datenbank landen
               doc.free;
               exit;
             End;
@@ -3430,12 +3434,19 @@ Begin
             If assigned(RefresStatsMethod) Then
               If RefresStatsMethod(filename, result, wpts, false) Then Begin
                 result := 0;
+                SQLTransaction.Rollback;
                 doc.free;
                 exit;
               End;
           End;
         End;
       End;
+    End;
+    If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+      result := 0;
+      SQLTransaction.Rollback;
+      doc.free;
+      exit;
     End;
     wpt := wpt.NextSibling;
   End;
@@ -3456,10 +3467,11 @@ Var
   wpt, gpx: TDOMNode;
   cache: Tcache;
   Waypoint: TWaypoint;
-  wpts: integer;
+  Errors, wpts: integer;
 Begin
   result := 0;
   wpts := 0;
+  Errors := SQLErrorCount;
   sl := findallFiles(Folder);
   // 1. Alle Caches
   For i := 0 To sl.Count - 1 Do Begin
@@ -3498,12 +3510,17 @@ Begin
             WaypointToDB(Waypoint, true);
           End;
         End;
+        If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+          result := 0;
+          doc.free;
+          sl.free;
+          exit;
+        End;
         wpt := wpt.NextSibling;
       End;
       doc.free;
     End;
   End;
-  SQLTransaction.Commit;
 
   // 2. Alle Wegpunkte
   For i := 0 To sl.Count - 1 Do Begin
@@ -3541,6 +3558,12 @@ Begin
             End;
           End;
         End;
+        If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+          result := 0;
+          doc.free;
+          sl.free;
+          exit;
+        End;
         wpt := wpt.NextSibling;
       End;
       doc.free;
@@ -3577,6 +3600,7 @@ Begin
       ShowMessage(format(RF_Error_Could_Not_import, [Filename + LineEnding + e.Message]));
     End;
   End;
+  SQLTransaction.Rollback; // Nach Abbruch oder Fehler darf der halbe Import nicht mit dem nächsten Commit in der Datenbank landen, sonst ist hier nichts mehr offen
   // 3. Verzeichnis wieder löschen
   If DirectoryExistsUTF8(Folder) Then DeleteDirectory(folder, false);
 End;
@@ -3586,8 +3610,10 @@ Var
   doc: TXMLDocument;
   gpx, wpt: TDOMNode;
   cache: TCache;
+  Errors: integer;
 Begin
   result := 0;
+  Errors := SQLErrorCount;
   If pos('wpts', ExtractFileName(Filename)) = 0 Then Begin
     If assigned(RefresStatsMethod) Then Begin
       RefresStatsMethod(Filename, result, 0, true);
@@ -3609,12 +3635,19 @@ Begin
           If result Mod 5 = 0 Then Begin
             If assigned(RefresStatsMethod) Then
               If RefresStatsMethod(Filename, result, 0, false) Then Begin
-                result := 0;
+                result := -1;
+                SQLTransaction.Rollback;
                 doc.free;
                 exit;
               End;
           End;
         End;
+      End;
+      If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+        result := -1;
+        SQLTransaction.Rollback;
+        doc.free;
+        exit;
       End;
       wpt := wpt.NextSibling;
     End;

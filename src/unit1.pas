@@ -3832,6 +3832,7 @@ Begin
   result := ImportNoncheckedGPXFile(FileName);
   If form4.visible Then form4.close;
   self.Enabled := true;
+  If result <= 0 Then exit; // Abbruch, Fehler oder nichts gefunden, da darf die Datei auf keinen Fall gelöscht werden
   If ID_YES = Application.MessageBox(pchar(format(RF_Delete, [FileName])), pchar(R_Question), MB_YESNO Or MB_ICONQUESTION) Then Begin
     If Not DeleteFileUTF8(FileName) Then Begin
       ShowMessage(format(RF_Error_could_not_delete, [Filename]));
@@ -4047,7 +4048,7 @@ Begin
           SetValue('General', 'DontImportFoundCaches', getvalue('Script_' + Script_name, 'NotImportFound' + inttostr(index), '0'));
           SetValue('General', 'DeleteImportedFiles', Getvalue('Script_' + Script_name, 'DelAfterImport' + inttostr(index), '0'));
           s := ResolveDirectory(Getvalue('Script_' + Script_name, 'Directory' + inttostr(index), GetValue('General', 'LastImportDir', '')), varpromptDirectory);
-          If ImportDirectory(s) = 0 Then Begin
+          If (ImportDirectory(s) = 0) Or Form4.Abbrechen Then Begin // Nach einem Abbruch würden die folgenden Schritte auf den falschen Caches arbeiten
             SetValue('General', 'DontImportFoundCaches', DontImportFoundCaches);
             SetValue('General', 'DeleteImportedFiles', DeleteImportedFiles);
             showmessage(format(RF_Nothing_imported_from_abort_script, [s]));
