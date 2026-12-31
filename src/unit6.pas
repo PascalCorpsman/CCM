@@ -166,14 +166,19 @@ End;
 Procedure TForm6.Button5Click(Sender: TObject);
 Begin
   // Add Filter
-  If (trim(Combobox1.text) = R_Customize) Or (Trim(ComboBox1.Text) = '-') Then Begin
+  If (trim(Combobox1.text) = R_Customize) Or (Trim(ComboBox1.Text) = '-') Or (Trim(ComboBox1.Text) = '') Then Begin
     showmessage(format(RF_Value_not_Allowd, [Combobox1.text]));
+    exit;
+  End;
+  If GetIndexOfFilter(trim(ComboBox1.Text), false) <> -1 Then Begin
+    // Ein zweiter Filter mit gleichem Namen wäre nie wieder auswählbar
+    showmessage(format(rF_error_already_exists, [trim(ComboBox1.Text)]));
     exit;
   End;
   SetValue('Queries', 'Name' + inttostr(ComboBox1.Items.Count), trim(Combobox1.text));
   SetValue('Queries', 'Query' + inttostr(ComboBox1.Items.Count), ToSQLString(SynEdit1.text));
   SetValue('Queries', 'Count', inttostr(ComboBox1.Items.Count + 1));
-  ComboBox1.Items.Add(ComboBox1.Text);
+  ComboBox1.Items.Add(trim(ComboBox1.Text));
 End;
 
 Procedure TForm6.Button6Click(Sender: TObject);

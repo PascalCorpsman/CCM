@@ -285,6 +285,7 @@ Type
     faLine: Integer; // Der Versuch die Aktuelle Zeile bei Fehlermeldungen aus zu geben. Das Problem ist, dass Kommentare vorher gelöscht werden und damit stimmt die Zeilennummer dann nicht mehr :(
     fparsedata: String;
     fparsedataptr: integer;
+    fTokenIsString: Boolean; // True, wenn das letzte Token in "" stand, es also z.B. auch "[" oder "" sein kann
 
     Function NextToken(EatToken: Boolean): String;
     Procedure Eat(Token: String);
@@ -340,12 +341,39 @@ Begin
   Data := StringReplace(Data, '"', '\"', [rfReplaceAll]);
   Data := StringReplace(Data, '/', '\/', [rfReplaceAll]);
   Data := StringReplace(Data, #8, '\b', [rfReplaceAll]);
+  Data := StringReplace(Data, #12, '\f', [rfReplaceAll]);
   Data := StringReplace(Data, #13#10, '\r', [rfReplaceAll]);
-  Data := StringReplace(Data, #13, '\f', [rfReplaceAll]);
+  Data := StringReplace(Data, #13, '\r', [rfReplaceAll]);
   Data := StringReplace(Data, #10, '\n', [rfReplaceAll]);
   Data := StringReplace(Data, #9, '\t', [rfReplaceAll]);
   // TODO: Rauskriegen wie wir das mit UTF8 Zeichen machen ...
   result := '"' + Data + '"';
+End;
+
+(*
+ * Wandelt einen Unicode Codepoint in die passende UTF8 Zeichenfolge um
+ *)
+
+Function CodePointToUTF8(Value: integer): String;
+Begin
+  If Value < $80 Then Begin
+    result := chr(Value);
+  End
+  Else Begin
+    If Value < $800 Then Begin
+      result := chr($C0 Or (Value Shr 6));
+    End
+    Else Begin
+      If Value < $10000 Then Begin
+        result := chr($E0 Or (Value Shr 12));
+      End
+      Else Begin
+        result := chr($F0 Or (Value Shr 18)) + chr($80 Or ((Value Shr 12) And $3F));
+      End;
+      result := result + chr($80 Or ((Value Shr 6) And $3F));
+    End;
+    result := result + chr($80 Or (Value And $3F));
+  End;
 End;
 
 { TJSONComment }
@@ -745,7 +773,7 @@ Begin
   atoken := NextToken(true);
   atoken := LowerCase(atoken);
   Token := LowerCase(Token);
-  If (atoken <> Token) Then Begin
+  If (atoken <> Token) Or fTokenIsString Then Begin
     nop;
     Raise Exception.Create('Expected token : "' + Token + '" got "' + atoken + '" [Line: ' + inttostr(faLine) + ']');
   End;
@@ -763,7 +791,20 @@ Var
   achar: char;
   inString, skipnext, ignorenext, interpretnext: Boolean;
   res: String;
+
+  // Liest die 4 Hex Ziffern ab Index, -1 wenn diese ungültig sind
+  Function HexAt(Index: integer): integer;
+  Begin
+    result := -1;
+    If Index + 3 <= length(fparsedata) Then Begin
+      result := StrToIntDef('$' + copy(fparsedata, Index, 4), -1);
+    End;
+  End;
+
+Var
+  cp, cp2: integer;
 Begin
+  fTokenIsString := false;
   aindex := fparsedataptr + 1;
   If (aindex > length(fparsedata)) Then Begin // Wir haben über das Ende der Datei hinausgelesen
     result := '';
@@ -794,6 +835,7 @@ Begin
         If (EatToken) Then Begin
           fparsedataptr := aindex;
         End;
+        fTokenIsString := true;
         result := res;
         exit;
       End;
@@ -823,14 +865,31 @@ Begin
         If (achar = 'f') Then achar := chr($0C);
         If (achar = 'n') Then achar := chr($0A);
         If (achar = 'r') Then Begin
-          res := res + chr($0C);
-          achar := chr($0A);
+          achar := chr($0D);
+          If copy(fparsedata, aindex + 1, 2) <> '\n' Then Begin // "\r" alleine ist auch ein Zeilenumbruch, siehe StringToJsonString
+            res := res + achar;
+            achar := chr($0A);
+          End;
         End;
         If (achar = 't') Then achar := chr($09);
         If (achar = 'u') Then Begin
-          //todo: das Auswerten des Unicode Zeichens fehlt noch !!
-          achar := ' '; // Das Zeichen bauen wir um zu einem Leerzeichen -> nicht richtig, aber so können wir es "überlesen"
-          aindex := aindex + 4; // Die 4 Zeichen welche nachfolgen und das UTF16 Zeichen bilden ignorieren wir mal ..
+          achar := ' '; // Ungültige Angaben werden zum Leerzeichen
+          cp := HexAt(aindex + 1);
+          If cp >= 0 Then Begin
+            aindex := aindex + 4;
+            If (cp >= $D800) And (cp <= $DBFF) And (copy(fparsedata, aindex + 1, 2) = '\u') Then Begin
+              // Zeichen außerhalb der BMP sind als Surrogate Pair 2 mal \uXXXX
+              cp2 := HexAt(aindex + 3);
+              If (cp2 >= $DC00) And (cp2 <= $DFFF) Then Begin
+                cp := $10000 + (cp - $D800) * $400 + (cp2 - $DC00);
+                aindex := aindex + 6;
+              End;
+            End;
+            If (cp < $D800) Or (cp > $DFFF) Then Begin // Einzelne Surrogates sind ungültig
+              res := res + CodePointToUTF8(cp);
+              skipnext := true;
+            End;
+          End;
         End;
         interpretnext := false;
       End;
@@ -914,13 +973,13 @@ Begin
   Obj := TJSONArray.Create;
   Eat('[');
   ntoken := NextToken(false);
-  While ((ntoken <> '') And (ntoken <> ']')) Do Begin
+  While fTokenIsString Or ((ntoken <> '') And (ntoken <> ']')) Do Begin
     ntoken := NextToken(false);
-    If ntoken = '{' Then Begin
+    If (ntoken = '{') And (Not fTokenIsString) Then Begin
       Obj.AddObj(ParseNode());
     End
     Else Begin
-      If ntoken = '[' Then Begin
+      If (ntoken = '[') And (Not fTokenIsString) Then Begin
         obj.addobj(ParseArray());
       End
       Else Begin
@@ -928,7 +987,7 @@ Begin
       End;
     End;
     ntoken := NextToken(false);
-    If (ntoken <> ']') Then Begin
+    If (ntoken <> ']') Or fTokenIsString Then Begin
       Eat(',');
     End;
   End;
@@ -962,15 +1021,15 @@ Begin
   Obj := TJSONNode.Create;
   Eat('{');
   ntoken := NextToken(false);
-  While (ntoken <> '') And (ntoken <> '}') Do Begin
+  While fTokenIsString Or ((ntoken <> '') And (ntoken <> '}')) Do Begin
     valuename := NextToken(true);
     Eat(':');
     ntoken := NextToken(false);
-    If (ntoken = '[') Then Begin // Der Wert des Nodes ist ein Array von Nodes
+    If (ntoken = '[') And (Not fTokenIsString) Then Begin // Der Wert des Nodes ist ein Array von Nodes
       Obj.AddObj(TJSONNodeObj.Create(valuename, ParseArray()));
     End
     Else Begin
-      If (ntoken = '{') Then Begin // Der Wert des Nodes ist ein Node
+      If (ntoken = '{') And (Not fTokenIsString) Then Begin // Der Wert des Nodes ist ein Node
         Obj.AddObj(TJSONNodeObj.Create(valuename, ParseNode()));
       End
       Else Begin
@@ -997,7 +1056,9 @@ Function TJSONParser.ParseString(): TJSONTerminal;
 Var
   obj: TJSONTerminal;
 Begin
-  obj := TJSONTerminal.Create(NextToken(true));
+  obj := TJSONTerminal.Create('');
+  obj.Value := NextToken(true);
+  obj.IsString := fTokenIsString;
   result := obj;
 End;
 

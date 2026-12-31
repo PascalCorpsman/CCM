@@ -2,10 +2,43 @@ To be able to Compile the Source with Lazarus you need additionally install the 
 
 External Libs:
 Synapse: https://www.ararat.cz/synapse/doku.php/download
+  Take a current version (e.g. https://github.com/geby/synapse), the file ssl_openssl3.pas has to be included.
 MP: https://web.archive.org/web/20190628091417/http://www.wolfgang-ehrhardt.de/index.html
+  If the archive is not reachable, there is a mirror: https://github.com/chadilukito/www.wolfgang-ehrhardt.de (folder src/misc/mparith)
+dglOpenGL: https://github.com/saschawillems/dglopengl
+  On Linux the file has to be named in lower case: dglopengl.pas
+
+The project searches the external libs relative to the folder with the ccm.lpi:
+ ../../Sample/synapse      <- all .pas and .inc files of Synapse
+ ../../Sample/mp/library   <- all .pas and .inc files of MP
+ ../../Sample/OpenGL       <- dglOpenGL.pas
+so if you clone to <somewhere>/CCM, the folder has to be <somewhere>/Sample. Otherwise adjust the
+search paths in the project options.
 
 Lazarus Packages:
  - UniqueInstance
- - TurboPowerPro
+ - TurboPowerIPro
  - LazOpenGLContext
  - SQLDBLaz
+ - SynEdit
+ - imagesforlazarus (part of Lazarus: <lazarus>/components/images/imagesforlazarus.lpk, only needs to be opened once)
+
+Missing file gc_secret.inc:
+The keys for the lab-API are not published. To compile without them create the file src/gc_secret.inc with
+the following content (the lab cache features are disabled then):
+
+  LAB_CONSUMER_KEY = '';
+  GC_API_Key = '';
+
+Please do not commit this file.
+
+Files which are not part of the repository:
+The folder "images" is loaded from the folder of the application, without it CCM shows an error message for each
+missing image on startup. Copy it from the released version (see README.md) next to the compiled application.
+
+Needed libraries at runtime:
+ Windows: sqlite3.dll and OpenSSL 3 (64-Bit: libssl-3-x64.dll, libcrypto-3-x64.dll / 32-Bit: libssl-3.dll, libcrypto-3.dll)
+          next to the ccm.exe, with the same bitness as the ccm.exe
+ Linux  : libsqlite3.so.0 and OpenSSL 3 (libssl.so.3, libcrypto.so.3), most distributions have them already installed
+          to compile additionally: sudo apt-get install libgl-dev
+          optional: gpsbabel (creates the .gpi files with the waypoints for the GPS device)

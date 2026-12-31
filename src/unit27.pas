@@ -182,7 +182,7 @@ Begin
     sn := getvalue('Scripts', 'Name' + inttostr(i), '');
     For j := 0 To strtoint(GetValue('Script_' + sn, 'Count', '0')) - 1 Do Begin
       If getvalue('Script_' + sn, 'Type' + inttostr(j), '') = inttostr(Script_Call_Script) Then Begin
-        If ComboBox1.Text = GetValue('Script_' + sn, 'script_name' + IntToStr(j), '') Then Begin
+        If Script_name = GetValue('Script_' + sn, 'script_name' + IntToStr(j), '') Then Begin
           If id_no = Application.MessageBox(pchar(
             format(RF_Deleting_the_script_will_leave_invalid_state, [ComboBox1.Text, FromSQLString(sn), ComboBox1.Text])
             ), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING) Then Begin
@@ -254,7 +254,7 @@ Var
             ini.WriteString(SectionName, 'distance' + inttostr(i), GetValue(SectionName, 'distance' + inttostr(i), ''));
             ini.WriteString(SectionName, 'filter' + inttostr(i), GetValue(SectionName, 'filter' + inttostr(i), ''));
             // Alle Beteiligten Queries werden vorsichtshalber auch mit Exportiert.
-            For j := 0 To strtoint(GetValue('Queries', 'Count', '')) - 1 Do Begin
+            For j := 0 To strtoint(GetValue('Queries', 'Count', '0')) - 1 Do Begin
               If GetValue(SectionName, 'filter' + inttostr(i), '') = GetValue('Queries', 'Name' + inttostr(j), '') Then Begin
                 ini.WriteString('Queries', GetValue(SectionName, 'filter' + inttostr(i), ''), GetValue('Queries', 'Query' + inttostr(j), ''));
                 break;
@@ -364,8 +364,7 @@ Var
       If form28.ModalResult = mrOK Then Begin
         If SkriptExists(ToSQLString(form28.Edit1.Text)) Then Begin
           If ID_NO = Application.MessageBox(pchar('Script "' + form28.Edit1.Text + '" already exists, overwrite it ?'), 'Warning', MB_YESNO Or MB_ICONQUESTION) Then Begin
-            ini.free;
-            exit;
+            exit; // ini wird vom Aufrufer wieder frei gegeben
           End;
         End;
         Result := ToSQLString(form28.Edit1.Text);
@@ -491,6 +490,7 @@ Var
   index, cnt, i: integer;
 Begin
   // Del command
+  If ListBox1.ItemIndex = -1 Then exit;
   Script_name := ToSQLString(trim(ComboBox1.Text));
   If listbox1.ItemIndex = ListBox1.Items.Count - 1 Then Begin
     cnt := strtoint(GetValue('Script_' + Script_name, 'Count', '1'));
@@ -524,7 +524,7 @@ Var
   Script_name: String;
 Begin
   // Move down
-  If ListBox1.ItemIndex >= ListBox1.Items.Count - 1 Then exit;
+  If (ListBox1.ItemIndex < 0) Or (ListBox1.ItemIndex >= ListBox1.Items.Count - 1) Then exit;
   Script_name := ToSQLString(trim(ComboBox1.Text));
   item1 := Getitem(Script_name, ListBox1.ItemIndex);
   item2 := Getitem(Script_name, ListBox1.ItemIndex + 1);
@@ -546,8 +546,11 @@ Begin
     exit;
   End;
   sn := ToSQLString(trim(ComboBox1.Text));
-  // Anzahl der "Befehle" pro Skript um eins erhöhen
   c := ListBox1.ItemIndex;
+  If c = -1 Then Begin
+    ShowMessage(R_Noting_Selected);
+    exit;
+  End;
   If Not (SetSkriptIndex(sn, ComboBox2.ItemIndex, c)) Then Begin
     showmessage(R_Error_could_not_set_index_restart_application_and_double_check_all_values);
   End;
@@ -618,10 +621,10 @@ Begin
         Script_Prompt_Directory: Begin // Nichts in und her zu kopieren
         End;
       Script_Export_selection_to_as_ggz,
-        Script_Export_selection_to_as_poi: ComboBox5.text := getvalue('Script_' + Script_name, 'folder' + inttostr(index), '');
+        Script_Export_selection_to_as_poi: ComboBox5.text := FromSQLString(getvalue('Script_' + Script_name, 'folder' + inttostr(index), ''));
       Script_Export_as_pocket_query,
         Script_Create_Database_From_GSAK_GPX,
-        Script_Export_as_GSAK_GPX: edit1.text := getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+        Script_Export_as_GSAK_GPX: edit1.text := FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
       Script_Import_directory: Begin
           edit1.text := getvalue('Script_' + Script_name, 'Directory' + inttostr(index), '');
           CheckBox1.Checked := getvalue('Script_' + Script_name, 'NotImportFound' + inttostr(index), '0') = '1';
@@ -639,7 +642,7 @@ Begin
           SynEdit1.Text := FromSQLString(getvalue('Script_' + Script_name, 'transaction' + inttostr(index), ''));
         End;
       Script_Call_Script: Begin
-          ComboBox5.Text := getvalue('Script_' + Script_name, 'script_name' + inttostr(index), '');
+          ComboBox5.Text := FromSQLString(getvalue('Script_' + Script_name, 'script_name' + inttostr(index), ''));
         End;
       Script_Showmessage: Begin
           edit1.text := FromSQLString(getvalue('Script_' + Script_name, 'Text' + inttostr(index), ''));
@@ -813,7 +816,7 @@ Begin
         ComboBox5.Text := '';
         ComboBox5.items.Clear;
         For i := 0 To strtoint(getvalue('Scripts', 'Count', '0')) - 1 Do Begin
-          ComboBox5.items.add(getvalue('Scripts', 'Name' + inttostr(i), ''));
+          ComboBox5.items.add(FromSQLString(getvalue('Scripts', 'Name' + inttostr(i), '')));
         End;
         ComboBox5.Visible := true;
       End;
@@ -973,8 +976,7 @@ End;
 Procedure TForm27.SetItem(Script_name: String; index: integer; item: Titem);
 Begin
   Case item.tp Of
-    Script_Call_Script,
-      Script_Select_cut_set_to_database,
+    Script_Select_cut_set_to_database,
       Script_Copy_selection_to_database,
       Script_Move_selection_to_database,
       Script_Select_Database,
@@ -987,10 +989,15 @@ Begin
       Script_Prompt_Directory: Begin // Nichts in und her zu kopieren
       End;
     Script_Export_selection_to_as_ggz,
-      Script_Export_selection_to_as_poi: ComboBox5.text := item.data[0];
+      Script_Export_selection_to_as_poi: ComboBox5.text := FromSQLString(item.data[0]);
+    Script_Call_Script: Begin
+        ComboBox2.ItemIndex := item.tp;
+        ComboBox2Change(Nil); // Die Liste der Skripte laden, sonst kann ComboBox5 den Namen nicht annehmen
+        ComboBox5.text := FromSQLString(item.data[0]);
+      End;
     Script_Export_as_pocket_query,
       Script_Create_Database_From_GSAK_GPX,
-      Script_Export_as_GSAK_GPX: edit1.text := item.data[0];
+      Script_Export_as_GSAK_GPX: edit1.text := FromSQLString(item.data[0]);
     Script_Import_directory: Begin
         edit1.text := item.data[0];
         CheckBox1.Checked := item.data[1] = '1';
@@ -1028,7 +1035,7 @@ Begin
     Script_Select_Database: result := 'Select database: ' + getvalue('Script_' + Script_name, 'database' + inttostr(index), '');
     Script_Prompt_Database: result := 'Prompt database';
     Script_Create_Database: result := 'Create database: ' + getvalue('Script_' + Script_name, 'database' + inttostr(index), '');
-    Script_Create_Database_From_GSAK_GPX: result := 'Create database from GSAK (gpx): ' + getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+    Script_Create_Database_From_GSAK_GPX: result := 'Create database from GSAK (gpx): ' + FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
     Script_ReDownloadListing: result := 'Redownload listings';
     Script_Del_Database: result := 'Del database: ' + getvalue('Script_' + Script_name, 'database' + inttostr(index), '');
     Script_Prompt_Directory: result := 'prompt directory';
@@ -1056,11 +1063,11 @@ Begin
     Script_Move_selection_to_database: result := 'Move selection to database: ' + getvalue('Script_' + Script_name, 'database' + inttostr(index), '');
     Script_Delete_selection: result := 'Delete selection';
     Script_Mark_selection_as_archived: result := 'Mark selection as archived';
-    Script_Export_as_pocket_query: result := 'Export as pocket query to: ' + getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
-    Script_Export_as_GSAK_GPX: result := 'Export as GSAK (gpx) to: ' + getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
-    Script_Export_selection_to_as_ggz: result := 'Export as ggz to: ' + getvalue('Script_' + Script_name, 'folder' + inttostr(index), '');
-    Script_Export_selection_to_as_poi: result := 'Export as poi to: ' + getvalue('Script_' + Script_name, 'folder' + inttostr(index), '');
-    Script_Call_Script: result := 'Call Script: ' + getvalue('Script_' + Script_name, 'script_name' + inttostr(index), '');
+    Script_Export_as_pocket_query: result := 'Export as pocket query to: ' + FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
+    Script_Export_as_GSAK_GPX: result := 'Export as GSAK (gpx) to: ' + FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
+    Script_Export_selection_to_as_ggz: result := 'Export as ggz to: ' + FromSQLString(getvalue('Script_' + Script_name, 'folder' + inttostr(index), ''));
+    Script_Export_selection_to_as_poi: result := 'Export as poi to: ' + FromSQLString(getvalue('Script_' + Script_name, 'folder' + inttostr(index), ''));
+    Script_Call_Script: result := 'Call Script: ' + FromSQLString(getvalue('Script_' + Script_name, 'script_name' + inttostr(index), ''));
     Script_Showmessage: result := 'Message: ' + FromSQLString(getvalue('Script_' + Script_name, 'Text' + inttostr(index), ''));
     Script_Show_yes_no_question: result := 'Yes No: ' + FromSQLString(getvalue('Script_' + Script_name, 'Text' + inttostr(index), ''));
   Else Begin

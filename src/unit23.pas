@@ -131,6 +131,7 @@ End;
 Procedure TForm23.MenuItem1Click(Sender: TObject);
 Begin
   // Open TB in Browser
+  If (row < 1) Or (row >= StringGrid1.RowCount) Then exit;
   OpenURL(URL_OpenTBListing + lowercase(StringGrid1.Cells[0, row]));
 End;
 
@@ -309,7 +310,7 @@ Begin
     showmessage(R_Noting_Selected);
     exit;
   End;
-  For i := StringGrid2.Selection.Top To StringGrid1.RowCount - 1 Do Begin
+  For i := StringGrid2.Selection.Top To StringGrid2.RowCount - 1 Do Begin
     SetValue('TBGroups', 'Name' + inttostr(i - 1), GetValue('TBGroups', 'Name' + inttostr(i), ''));
     SetValue('TBGroups', 'Content' + inttostr(i - 1), GetValue('TBGroups', 'Content' + inttostr(i), ''));
   End;

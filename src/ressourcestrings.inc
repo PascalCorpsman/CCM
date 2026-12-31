@@ -356,4 +356,8 @@ Resourcestring
   RF_Error_Could_Not_Download = 'Error: could not download GPX-files for: %s';
   RF_Error_Could_Not_Download_and_not_import = 'Error: could not download GPX-files for: %s' + LineEnding + 'could not import caches: %s';
   RF_warning_File_does_not_exist = 'Warning: the file %s does not exist';
+  R_Clear_customer_flag_of_all_caches = 'Clear the customer flag of all caches in the database?';
+  RF_Delete_selected_caches_from_database = 'Delete %d caches from the database?' + LineEnding + LineEnding + 'This can not be undone.';
+  RF_Delete_online_usernotes = 'Delete the online notes of %d caches?' + LineEnding + LineEnding + 'This can not be undone.';
+  RF_Delete_online_corrected_coords = 'Delete the online corrected coordinates of %d caches?' + LineEnding + LineEnding + 'This can not be undone.';
 

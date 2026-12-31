@@ -357,8 +357,10 @@ Type
     fCacheCountInActualDB: integer;
     Form1ShowOnce: Boolean;
     Procedure LoadAndApplyLanguage;
+    Procedure OnUnhandledException(Sender: TObject; E: Exception);
     Procedure UpdateResultCallback(AlwaysShowResult: Boolean;
       OnlineVersions: TVersionArray);
+    Function DistanceFilterValue: Double; // Der Wert aus Edit2 als Zahl
     Procedure QueryToMainGrid(StartTime: int64);
     Function MoveSelectionToOtherDB(NewDBName: String): Boolean; // Verschiebt alle gerade sichtbaren Caches in die andere Datenbank
     Function CopySelectionToOtherDB(NewDBName: String): Boolean; // Kopiert alle gerade sichtbaren Caches in die andere Datenbank
@@ -503,7 +505,7 @@ Uses
   unit44, // Online Corrected Koord Diff Dialog
   ugctoolwrapper, // Online Logger
   LazFileUtils, LCLIntf, Laz2_DOM, laz2_XMLwrite, lazutf8, IpHtml, math, LCLType,
-  ugpx2ggz, zipper, UTF8Process, Clipbrd;
+  ugpx2ggz, zipper, UTF8Process, Clipbrd{$IFDEF Linux}, sqlite3dyn{$ENDIF};
 
 Procedure SortColumn(Const StringGrid: TStringGrid; Const Column: integer; Const Direction: boolean);
 
@@ -646,6 +648,9 @@ Var
   i: Integer;
 Begin
   // Clear All Customer flags
+  If assigned(Sender) Then Begin // Nur Fragen wenn es wirklich der User war (OpenDataBase ruft das hier auch auf)
+    If ID_YES <> Application.MessageBox(pchar(R_Clear_customer_flag_of_all_caches), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
+  End;
   CommitSQLTransactionQuery('Update caches set Customer_Flag = 0');
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[MainColType, i] := RemoveCacheTypeSpezifier(StringGrid1.Cells[MainColType, i], 'U');
@@ -670,6 +675,8 @@ Begin
   SQLite3Connection1.Connected := false;
   If Not DeleteFileUTF8(fn) Then Begin
     showmessage(format(RF_Error_could_not_delete, [fn]));
+    OpenDataBase(fn, true); // Die Datenbank gibt es noch, also bleiben wir auch mit ihr verbunden
+    exit;
   End;
   // Zugehörige Statistic auch wieder Löschen
   DeleteValue('DB_Statistics', DataBaseNameToIniString(fn));
@@ -828,8 +835,10 @@ Begin
           End;
         End;
     Else Begin // unbekannter Fehler
+        If Form4.Visible Then form4.Hide;
         self.Enabled := true;
-        exit; //Todo: Wäre da eine Fehlermeldung nicht besser ?
+        showmessage(R_Unable_to_create_workdir);
+        exit;
       End;
     End;
     If Form4.Abbrechen Then Begin
@@ -963,14 +972,16 @@ Begin
     setvalue('General', 'UserName', form3.edit1.text);
     setvalue('General', 'UserID', form3.edit3.text);
     setvalue('General', 'CachesPerGPXContainer', form3.edit2.text);
-    setvalue('General', 'AktualLocation', inttostr(form3.ComboBox1.ItemIndex));
+    If form3.ComboBox1.ItemIndex <> -1 Then Begin // Nichts ausgewählt => das "-2 = Aus" des Wizards muss erhalten bleiben
+      setvalue('General', 'AktualLocation', inttostr(form3.ComboBox1.ItemIndex));
+    End;
     Setvalue('General', 'Logcount', inttostr(strtointdef(form3.edit4.text, 0)));
     setvalue('General', 'ProxyHost', form3.edit5.text);
     setvalue('General', 'ProxyPort', form3.edit6.text);
     setvalue('General', 'ProxyUser', form3.edit7.text);
     setvalue('General', 'ProxyPass', form3.edit8.text);
     setvalue('General', 'LogCountFormat', form3.edit9.text);
-    Setvalue('General', 'MapPreviewScrollGrid', inttostr(strtointdef(form3.edit9.text, 1)));
+    Setvalue('General', 'MapPreviewScrollGrid', inttostr(strtointdef(form3.edit10.text, 1)));
     setvalue('General', 'Password', form3.edit11.text);
     setvalue('General', 'GPSBabelFolder', form3.edit12.text);
     setValue('General', 'NeverUseHTMLRenderer', inttostr(ord(form3.CheckBox1.Checked)));
@@ -1025,6 +1036,10 @@ Begin
   (*
    * Wir Akzeptieren GC-Codes Separiert nach Komma oder ' ', mit und Ohne Führendes "GC"
    *)
+  If Not SQLite3Connection1.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   s := InputBox(R_Enter_GC_Codes, R_Enter_GC_Codes + ':', '');
   s := StringReplace(s, ',', ' ', [rfReplaceAll]);
   If trim(s) = '' Then exit;
@@ -1093,6 +1108,10 @@ Var
 Label
   ReEnterLab;
 Begin
+  If Not SQLite3Connection1.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   form37.ModalResult := mrNone;
   tm := GetValue('Locations', 'Place' + getvalue('General', 'AktualLocation', '0'), '');
   If tm <> '' Then Begin
@@ -1179,6 +1198,10 @@ End;
 Procedure TForm1.MenuItem85Click(Sender: TObject);
 Begin
   // Travel Bug Database Editor
+  If Not SQLite3Connection2.Connected Then Begin
+    showmessage(R_Not_Connected);
+    exit;
+  End;
   form38.PrepareLCL;
   FormShowModal(form38, self);
 End;
@@ -1364,6 +1387,9 @@ Begin
   (*
    * Die Convertierung geht von einem LAB aus der mittels "Function TGCTool.DownloadLAB(LAB: TLABCacheInfo; WPsAsCache: Boolean" erstellt wurde !
    *)
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Bottom Downto StringGrid1.Selection.Top Do Begin
     c := CacheFromDB(StringGrid1.Cells[MainColGCCode, i]);
     w := WaypointsFromDB(StringGrid1.Cells[MainColGCCode, i]);
@@ -1431,7 +1457,7 @@ Begin
       If trim(data.UserNote) <> '' Then Begin
         // Übernehmen der Usernote
         StartSQLQuery('Select note from caches where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
-        If SQLQuery.EOF Then exit;
+        If SQLQuery.EOF Then Continue; // Darf eigentlich nicht vorkommen, die Dose kommt ja aus der Tabelle
         un := trim(FromSQLString(SQLQuery.Fields[0].AsString));
         If un <> Data.UserNote Then Begin
           cr := unrOK;
@@ -1451,7 +1477,7 @@ Begin
                  *)
                 //If (cr = unrAbort) Or (cr = unrError) Then Continue;
                 If cr = unrOKAll Then AutoOK := true;
-                If cr = unrOKAppendAll Then AutoOK := true;
+                If cr = unrOKAppendAll Then AutoAppendOK := true;
               End;
             End;
           End;
@@ -1583,8 +1609,14 @@ Begin
 End;
 
 Procedure TForm1.StringGrid1DblClick(Sender: TObject);
+Var
+  p: TPoint;
 Begin
   // Open cache Preview
+  If Sender = StringGrid1 Then Begin // Doppelklick auf die Überschrift = Sortieren und nicht die gerade markierte Dose öffnen
+    p := StringGrid1.ScreenToClient(Mouse.CursorPos);
+    If StringGrid1.MouseCoord(p.x, p.y).y = 0 Then exit;
+  End;
   If (row > 0) And (row < StringGrid1.RowCount) Then Begin
     If form13.OpenCache(StringGrid1.Cells[MainColGCCode, row]) Then Begin
       FormShowModal(form13, self);
@@ -2026,6 +2058,28 @@ Begin
   Language.CurrentLanguage := lang;
 End;
 
+Procedure TForm1.OnUnhandledException(Sender: TObject; E: Exception);
+Var
+  i: integer;
+  b: Boolean;
+Begin
+  (*
+   * Während langer Aktionen ist das Hauptfenster gesperrt und nur die Fortschrittsanzeige (Form4) offen.
+   * Bricht eine Exception so eine Aktion ab, dann muss das Fenster wieder frei gegeben werden,
+   * sonst kann der CCM nur noch "abgeschossen" werden.
+   *)
+  If Form4.Visible Then Form4.Hide;
+  b := true;
+  For i := 0 To Screen.CustomFormCount - 1 Do Begin
+    If (Screen.CustomForms[i] <> self) And Screen.CustomForms[i].Visible Then b := false; // Ein anderer Dialog ist offen, dann muss Form1 gesperrt bleiben
+  End;
+  If b Then Begin
+    SQLTransaction1.Rollback; // Die abgebrochene Aktion darf nicht zur Hälfte mit dem nächsten Commit in der Datenbank landen
+    self.Enabled := true;
+  End;
+  Application.ShowException(E);
+End;
+
 Procedure TForm1.UpdateResultCallback(AlwaysShowResult: Boolean;
   OnlineVersions: TVersionArray);
 Var
@@ -2159,6 +2213,7 @@ End;
 
 Procedure TForm1.RefreshDataBaseCacheCountinfo;
 Begin
+  If Not SQLite3Connection1.Connected Then exit;
   StartSQLQuery('Select count(*) from caches');
   If SQLQuery1.EOF Then Begin
     fCacheCountInActualDB := -1;
@@ -2179,6 +2234,7 @@ Var
 Begin
   result := false;
   NewSearch := trim(NewSearch);
+  If NewSearch = '' Then exit; // Leere Suchanfragen würden die echten nach und nach raus schieben
   // Gibt es die Suchanfrage bereits ?
   For i := 0 To ComboBox2.Items.Count - 1 Do Begin
     If lowercase(NewSearch) = lowercase(ComboBox2.Items[i]) Then Begin
@@ -2429,17 +2485,21 @@ Begin
     SQLTransaction1.Commit; // -- Es bleibt zu Prüfen ob man sich das sparen kann, dann ginge es schneller ...
     // 2. Die Spalte Light Löschen gemäß https://www.sqlite.org/lang_altertable.html
     // Neue korreckte Tabelle erstellen
-    CommitSQLTransactionQuery(format(CreateTableCachesCMD, ['caches_new']));
-    cl := GetAllColumsFromTable('caches_new');
-    cl.Delimiter := ',';
-    // Copy data
-    CommitSQLTransactionQuery('Insert into caches_new (' + cl.DelimitedText + ') select ' + cl.DelimitedText + ' from caches');
-    // Drop old table
-    CommitSQLTransactionQuery('Drop table caches');
-    // Rename new into old
-    CommitSQLTransactionQuery('Alter Table caches_new rename to caches');
-    SQLTransaction1.Commit;
-    cl.free;
+    If CommitSQLTransactionQuery(format(CreateTableCachesCMD, ['caches_new'])) Then Begin
+      cl := GetAllColumsFromTable('caches_new');
+      cl.Delimiter := ',';
+      // Copy data, die alte Tabelle darf nur gelöscht werden, wenn das auch geklappt hat
+      If CommitSQLTransactionQuery('Insert into caches_new (' + cl.DelimitedText + ') select ' + cl.DelimitedText + ' from caches') Then Begin
+        // Drop old table
+        If CommitSQLTransactionQuery('Drop table caches') Then Begin
+          // Rename new into old
+          If CommitSQLTransactionQuery('Alter Table caches_new rename to caches') Then Begin
+            SQLTransaction1.Commit;
+          End;
+        End;
+      End;
+      cl.free;
+    End;
   End;
   // Ab Version 2.47 macht die Funktion ToSQLString aus "-" ein +5 -> Damit werden "Multi-Cache" typen ungültig
   StartSQLQuery('Select count(*) from caches where g_type = "Multi-cache"');
@@ -2544,6 +2604,11 @@ Var
   fn: String;
 Begin
   result := false;
+  DataBaseName := trim(DataBaseName);
+  If DataBaseName = '' Then Begin
+    showmessage(R_error_no_Name_defined);
+    exit;
+  End;
   fn := GetDataBaseDir() + DataBaseName + '.db';
   If FileExistsUTF8(fn) Then Begin
     If Application.MessageBox(pchar(format(RF_Database_exists_replace, [DataBaseName])), pchar(R_Question), MB_ICONQUESTION Or MB_YESNO) = ID_no Then exit;
@@ -2654,6 +2719,14 @@ Type
       (b[4] = $6C) Then Begin
       result := ftGPX;
     End;
+    // Das selbe, aber mit vorangestelltem UTF8-BOM
+    If (b[0] = $EF) And
+      (b[1] = $BB) And
+      (b[2] = $BF) And
+      (b[3] = $3C) And
+      (b[4] = $3F) Then Begin
+      result := ftGPX;
+    End;
   End;
 
 Var
@@ -2667,6 +2740,7 @@ Begin
   SQLTransaction1.Commit;
   result := 0;
   self.Enabled := false;
+  Form4.ResetAbbrechen; // Ein Abbruch aus einer früheren Aktion darf hier nicht mehr zählen
   For i := 0 To sl.count - 1 Do Begin
     j := 0;
     Case GuessFileType(sl[i]) Of
@@ -2837,19 +2911,29 @@ Var
   Imagespath: String;
   i: Integer;
   bm: TBitmap;
+  missing: String;
 Begin
   Imagespath := GetImagesDir();
+  missing := '';
   For i := 0 To high(POI_Types) Do Begin
-    If Not FileExistsUTF8(Imagespath + POI_Types[i].Bitmap) Then Begin
-      showmessage('Error could not open : ' + Imagespath + POI_Types[i].Bitmap);
-      Continue;
-    End;
     bm := TBitmap.Create;
-    bm.LoadFromFile(Imagespath + POI_Types[i].Bitmap);
+    If FileExistsUTF8(Imagespath + POI_Types[i].Bitmap) Then Begin
+      bm.LoadFromFile(Imagespath + POI_Types[i].Bitmap);
+    End
+    Else Begin
+      // Der Platz in der ImageList muss trotzdem belegt werden, sonst verschieben sich alle POI Bildchen
+      missing := missing + LineEnding + Imagespath + POI_Types[i].Bitmap;
+      bm.SetSize(ImageList1.Width, ImageList1.Height);
+      bm.Canvas.Brush.Color := clFuchsia;
+      bm.Canvas.FillRect(0, 0, bm.Width, bm.Height);
+    End;
     bm.TransparentColor := clFuchsia;
     bm.Transparent := true;
     ImageList1.Add(bm, Nil);
     bm.free;
+  End;
+  If missing <> '' Then Begin
+    showmessage(format(RF_Error_could_not_find, [missing]));
   End;
 End;
 
@@ -2913,11 +2997,14 @@ Begin
   End;
   // Erzeugen der gpx Dateien
   sl := CreateGPXFiles(CachesPerGPXContainer);
+  If Not assigned(sl) Then exit; // Abbruch durch den Benutzer
   // Die GGZ Datei erzeugen
   self.Enabled := false;
   form4.RefresStatsMethod(format(RF_Create, [ExtractFileName(ggzFilename)]), StringGrid1.RowCount - 1, 0, True);
   If Not (GetWorkDir(Workdir)) Then Begin
     showmessage(R_Unable_to_create_workdir);
+    sl.free;
+    form4.Close;
     self.Enabled := true;
     exit;
   End;
@@ -2926,15 +3013,14 @@ Begin
     For i := 0 To sl.Count - 1 Do Begin
       DeleteFileUTF8(sl[i]);
     End;
-    sl.free;
+    result := true;
   End
   Else Begin
-    sl.free;
     showmessage(format(RF_Error_could_not_create, [ggzFilename]));
   End;
+  sl.free;
   self.Enabled := true;
   form4.Close;
-  result := true;
 End;
 
 Var
@@ -3113,6 +3199,7 @@ Var
   Doc: TXMLDocument;
   gpx, wpt: TDOMNode;
 Begin
+  result := Nil; // Nil = Fehler, oder Abbruch durch den Benutzer
   // Das Arbeitsverzeichniss Laden / Erstellen
   If Not GetWorkDir(workdir) Then Begin
     showmessage(format(RF_Error_could_not_create, [workdir]));
@@ -3148,6 +3235,12 @@ Begin
     If i Mod 10 = 0 Then Begin
       If form4.RefresStatsMethod('CacheList' + inttostr(cnt) + '.gpx', i, 0, false) Then Begin
         doc.free;
+        // Eine unvollständige Liste darf nicht exportiert werden
+        While result.Count > 0 Do Begin
+          DeleteFileUTF8(result[0]);
+          result.Delete(0);
+        End;
+        FreeAndNil(result);
         self.Enabled := true;
         If Form4.Visible Then form4.Hide;
         exit;
@@ -3163,6 +3256,12 @@ Begin
   doc.free;
   self.Enabled := true;
   If Form4.Visible Then form4.Hide;
+End;
+
+Function TForm1.DistanceFilterValue: Double;
+Begin
+  // Egal welches Zahlenformat eingestellt ist "1,5" und "1.5" sind beides gültige Eingaben
+  result := StrToFloatDef(StringReplace(trim(Edit2.Text), ',', '.', [rfReplaceAll]), 0, DefFormat);
 End;
 
 Procedure TForm1.QueryToMainGrid(StartTime: int64);
@@ -3211,10 +3310,10 @@ Begin
     If (trim(Edit2.Text) <> '') And (distd <> 0) Then Begin
       If (trim(Edit2.text)[1] = '-') Then Begin
         // Der Offset "-0.05" (= 0.1 / 2)  sorgt dafür das alle die als genau auf der Grenze Angezeigt werden auch tatsächlich in beiden Teilmengen enthalten sind, ohne wären sie nur in der Positivmenge
-        b := distd >= abs(StrToFloatDef(Edit2.Text, 0)) - 0.05;
+        b := distd >= abs(DistanceFilterValue()) - 0.05;
       End
       Else Begin
-        b := distd <= StrToFloatDef(Edit2.Text, 0);
+        b := distd <= DistanceFilterValue();
       End;
     End;
     If b Then Begin
@@ -3243,7 +3342,7 @@ End;
 Function TForm1.MoveSelectionToOtherDB(NewDBName: String): Boolean;
 Var
   p, von, nach: String;
-  i, j: Integer;
+  i, j, Errors: Integer;
   c: Array Of TCache;
   w: Array Of TWaypointList;
   RestoreDontImportFoundCaches: Boolean;
@@ -3276,12 +3375,16 @@ Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
     End;
   End;
   // 2. Alle Caches übertragen
+  Errors := SQLErrorCount;
   OpenDataBase(Nach, false);
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     form4.RefresStatsMethod(StringGrid1.Cells[MainColTitle, i], i, 0, i = 1);
@@ -3294,12 +3397,15 @@ Begin
       End;
       WaypointtoDB(w[i - 1][j], true);
     End;
-    If form4.abbrechen Then Begin
+    If form4.abbrechen Or (SQLErrorCount <> Errors) Then Begin // Konnte die andere Datenbank nicht alles speichern, dann darf hier auch nichts gelöscht werden
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
       RefreshDataBaseCacheCountinfo(); // Das Sorgt dafür das die Vorschau der nach Datenbank wieder stimmt
       OpenDataBase(von, false);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3324,6 +3430,9 @@ Begin
       StatusBar1.Panels[MainSBarCQCount].Text := format(RF_Caches, [StringGrid1.RowCount - 1]);
       StatusBar1.Panels[MainSBarInfo].Text := '';
       RefreshDataBaseCacheCountinfo();
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3348,17 +3457,17 @@ Var
   i: Integer;
   c: Array Of TCache;
   w: Array Of TWaypointList;
-  j: Integer;
+  j, Errors: Integer;
   RestoreDontImportFoundCaches: Boolean;
 Begin
   result := false;
   Von := SQLite3Connection1.DatabaseName;
   p := GetDataBaseDir();
   nach := p + NewDBName + '.db';
-  form1.Enabled := false;
-  form4.RefresStatsMethod('', 0, 0, true);
   If von = nach Then exit;
   If Not FileExistsUTF8(nach) Then exit;
+  form1.Enabled := false;
+  form4.RefresStatsMethod('', 0, 0, true);
   // Der User hat angewiesen die Dosen zu Kopieren, dann ist egal ob er sie in der Zieldatenbank schon gefunden hat oder nicht!
   RestoreDontImportFoundCaches := false;
   If GetValue('General', 'DontImportFoundCaches', '1') = '1' Then Begin
@@ -3379,12 +3488,16 @@ Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
     End;
   End;
   // 2. Alle Caches übertragen
+  Errors := SQLErrorCount;
   OpenDataBase(Nach, false);
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     form4.RefresStatsMethod(StringGrid1.Cells[MainColTitle, i], i, 0, i = 1);
@@ -3397,12 +3510,15 @@ Begin
       End;
       WaypointtoDB(w[i - 1][j], true);
     End;
-    If form4.abbrechen Then Begin
+    If form4.abbrechen Or (SQLErrorCount <> Errors) Then Begin
       Showmessage(R_Process_aborted);
       setlength(c, 0);
       setlength(w, 0);
       RefreshDataBaseCacheCountinfo(); // Damit stimmt die Statistik der Nach Datenbank auch wieder
       OpenDataBase(von, false);
+      If RestoreDontImportFoundCaches Then Begin
+        SetValue('General', 'DontImportFoundCaches', '1');
+      End;
       form4.Close;
       form1.Enabled := true;
       exit;
@@ -3559,7 +3675,7 @@ Begin
       exit;
     End;
   End;
-  result := ExportAsGSAKGPX(wd, true);
+  If Not ExportAsGSAKGPX(wd, true) Then exit; // Dann gibt es auch nichts zu Packen
   // 2. Packen als .zip Datei
   enabled := false;
   form4.RefresStatsMethod('Creating zip file.', 0, 0, true);
@@ -3641,7 +3757,7 @@ Begin
     a[c].GC_Code := SQLQuery1.Fields[0].AsString;
     a[c].id := SQLQuery1.Fields[1].AsInteger;
     a[c].inc := SQLQuery1.Fields[2].AsInteger;
-    a[c].Text := SQLQuery1.Fields[3].AsString;
+    a[c].Text := FromSQLString(SQLQuery1.Fields[3].AsString);
     inc(c);
     If c > high(a) Then Begin
       setlength(a, length(a) + 1024);
@@ -3666,6 +3782,7 @@ Begin
     gpx.AppendChild(wpt);
     If i Mod 10 = 0 Then Begin
       If form4.RefresStatsMethod(R_Cache, i, 0, false) Then Begin
+        doc.free;
         form4.close;
         form1.Enabled := true;
         exit;
@@ -3688,14 +3805,20 @@ Var
   i: Integer;
 Begin
   result := -1;
+  DBName := trim(DBName);
+  If DBName = '' Then Begin
+    showmessage(R_error_no_Name_defined);
+    exit;
+  End;
   l := TStringlist.create;
   GetDBList(l, '');
   For i := 0 To l.Count - 1 Do Begin
     s := RemoveCacheCountInfo(l[i]);
 {$IFDEF Windows}
-    s := lowercase(s);
-{$ENDIF}
+    If lowercase(s) = lowercase(DBName) Then Begin
+{$ELSE}
     If s = DBName Then Begin
+{$ENDIF}
       If ID_NO = Application.MessageBox(pchar(format(RF_Database_already_exist_overwrite, [DBName])), pchar(R_Warning), MB_YESNO Or MB_ICONQUESTION) Then Begin
         l.free;
         exit;
@@ -3703,8 +3826,10 @@ Begin
     End;
   End;
   l.free;
-  DBName := trim(DBName);
-  CreateNewDatabase(DBName);
+  If Not CreateNewDatabase(DBName) Then Begin
+    showmessage(format(RF_Error_could_not_create, [DBName]));
+    exit;
+  End;
   p := GetDataBaseDir();
   p := p + DBName + '.db';
   OpenDataBase(p, true);
@@ -3712,6 +3837,7 @@ Begin
   result := ImportNoncheckedGPXFile(FileName);
   If form4.visible Then form4.close;
   self.Enabled := true;
+  If result <= 0 Then exit; // Abbruch, Fehler oder nichts gefunden, da darf die Datei auf keinen Fall gelöscht werden
   If ID_YES = Application.MessageBox(pchar(format(RF_Delete, [FileName])), pchar(R_Question), MB_YESNO Or MB_ICONQUESTION) Then Begin
     If Not DeleteFileUTF8(FileName) Then Begin
       ShowMessage(format(RF_Error_could_not_delete, [Filename]));
@@ -3731,7 +3857,7 @@ Begin
   t := GetTickCount64;
   s := GetValue('GPSExport', 'Folder' + inttostr((sender As TComponent).tag), '');
   s := IncludeTrailingPathDelimiter(s) + ExtractFileNameOnly(SQLite3Connection.DatabaseName) + '.ggz';
-  DoGPSExport(s);
+  If Not DoGPSExport(s) Then exit; // Die Fehlermeldung kam schon
   t := GetTickCount64 - t;
   showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
 End;
@@ -3779,6 +3905,7 @@ Begin
     End;
     If sl.Count <> 0 Then Begin
       If Form4.RefresStatsMethod(R_Export_Spoilers, cnt, 0, false) Then Begin
+        sl.free;
         break;
       End;
     End;
@@ -3885,7 +4012,7 @@ Begin
           OpenDataBase(ResolveDatabase(s), true);
         End;
       Script_Create_Database_From_GSAK_GPX: Begin
-          s := getvalue('Script_' + Script_name, 'Filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If CreateDatabaseFromGSAKGPX(s, ExtractFileNameOnly(s)) < 0 Then Begin
             showmessage(format(RF_Unable_Create_From_Script, [s]));
@@ -3926,7 +4053,7 @@ Begin
           SetValue('General', 'DontImportFoundCaches', getvalue('Script_' + Script_name, 'NotImportFound' + inttostr(index), '0'));
           SetValue('General', 'DeleteImportedFiles', Getvalue('Script_' + Script_name, 'DelAfterImport' + inttostr(index), '0'));
           s := ResolveDirectory(Getvalue('Script_' + Script_name, 'Directory' + inttostr(index), GetValue('General', 'LastImportDir', '')), varpromptDirectory);
-          If ImportDirectory(s) = 0 Then Begin
+          If (ImportDirectory(s) = 0) Or Form4.Abbrechen Then Begin // Nach einem Abbruch würden die folgenden Schritte auf den falschen Caches arbeiten
             SetValue('General', 'DontImportFoundCaches', DontImportFoundCaches);
             SetValue('General', 'DeleteImportedFiles', DeleteImportedFiles);
             showmessage(format(RF_Nothing_imported_from_abort_script, [s]));
@@ -3938,12 +4065,19 @@ Begin
       Script_Exec_Filter_Query: Begin
           ComboBox2.text := getvalue('Script_' + Script_name, 'search' + inttostr(index), '');
           edit2.text := getvalue('Script_' + Script_name, 'distance' + inttostr(index), '');
-          combobox1.text := getvalue('Script_' + Script_name, 'filter' + inttostr(index), '');
+          s := getvalue('Script_' + Script_name, 'filter' + inttostr(index), '');
+          ComboBox1.ItemIndex := ComboBox1.Items.IndexOf(s);
+          If ComboBox1.ItemIndex = -1 Then Begin
+            // Den Filter gibt es nicht mehr, ohne Abbruch würden alle folgenden Schritte auf den falschen Caches arbeiten
+            ComboBox1.ItemIndex := 0;
+            showmessage(format(RF_Could_not_locate_Query, [s]));
+            exit;
+          End;
           Button1.Click; // Auswählen der Daten
         End;
       Script_Exec_SQL_Query: Begin
           s := QueryToMainGridSelector + ' from caches c ' + FromSQLString(getvalue('Script_' + Script_name, 'query' + inttostr(index), ''));
-          StartSQLQuery(s);
+          If Not StartSQLQuery(s) Then exit; // Die Fehlermeldung kam schon
           QueryToMainGrid(GetTickCount64());
         End;
       Script_Exec_SQL_Transaction: Begin
@@ -3993,7 +4127,7 @@ Begin
           MenuItem43Click(Nil); // Mark Selection as Archived
         End;
       Script_Export_as_pocket_query: Begin
-          s := getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If Not ExportAsPocketQuery(s) Then Begin
             showmessage(format(RF_Error_in_Script_on_ExportPQ, [FromSQLString(Script_name)]));
@@ -4001,7 +4135,7 @@ Begin
           End;
         End;
       Script_Export_as_GSAK_GPX: Begin
-          s := getvalue('Script_' + Script_name, 'filename' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'filename' + inttostr(index), ''));
           s := ResolveFilename(s);
           If Not ExportAsGSAKGPX(s, false) Then Begin
             showmessage(format(RF_Error_in_Script_on_Export_GPX, [FromSQLString(Script_name)]));
@@ -4009,7 +4143,7 @@ Begin
           End;
         End;
       Script_Export_selection_to_as_ggz: Begin
-          s := getvalue('Script_' + Script_name, 'Folder' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Folder' + inttostr(index), ''));
           s := ResolveDirectory(s, varpromptDirectory);
           s := IncludeTrailingPathDelimiter(s) + ExtractFileNameOnly(SQLite3Connection.DatabaseName) + '.ggz';
           If Not DoGPSExport(s) Then Begin
@@ -4018,7 +4152,7 @@ Begin
           End;
         End;
       Script_Export_selection_to_as_poi: Begin
-          s := getvalue('Script_' + Script_name, 'Folder' + inttostr(index), '');
+          s := FromSQLString(getvalue('Script_' + Script_name, 'Folder' + inttostr(index), ''));
           s := ResolveDirectory(s, varpromptDirectory);
           If Not form9.ExportPOI(s) Then Begin
             showmessage(format(RF_Error_in_Script_on_Expor_POI, [FromSQLString(Script_name)]));
@@ -4169,6 +4303,7 @@ Begin
     If form2.ModalResult = mrOK Then Begin
       t := GetTickCount64;
       i := CreateDatabaseFromGSAKGPX(OpenDialog2.FileName, form2.Edit1.Text);
+      If i < 0 Then exit; // Abbruch durch den Benutzer oder Fehler, wurde schon gemeldet
       t := gettickcount64 - t;
       showmessage(format(RF_Imported_Caches_in, [i, PrettyTime(t)], DefFormat));
     End;
@@ -4235,7 +4370,12 @@ End;
 
 Procedure TForm1.FormCreate(Sender: TObject);
 Begin
+  Application.AddOnExceptionHandler(@OnUnhandledException);
   uccm.Initccm(false); // Initialisieren der uccm.pas
+{$IFDEF Linux}
+  // "libsqlite3.so" gibt es nur mit den Entwicklerpaketen, die ".so.0" hat jede Distribution
+  SQLiteDefaultLibrary := 'libsqlite3.so.0';
+{$ENDIF}
   Form1ShowOnce := true;
   fCacheCountInActualDB := -1;
   form1.Constraints.MinWidth := width;
@@ -4353,6 +4493,7 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_online_usernotes, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   self.Enabled := false;
   RefresStatsMethod('', 0, r.Bottom - r.Top + 1, true);
   For i := r.Top To r.Bottom Do Begin
@@ -4381,6 +4522,7 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_online_corrected_coords, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   self.Enabled := false;
   RefresStatsMethod('', 0, r.Bottom - r.Top + 1, true);
   For i := r.Top To r.Bottom Do Begin
@@ -4491,17 +4633,17 @@ Begin
         '((c.lat - ' + floattostr(loclat, DefFormat) + ')*' +
         '(c.lat - ' + floattostr(loclat, DefFormat) + ')) + ' +
         '((c.lon - ' + floattostr(loclon, DefFormat) + ')*' +
-        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) >= ' + floattostr((StrToFloatdef(Edit2.Text, 0, DefFormat) * StrToFloatdef(Edit2.Text, 0, DefFormat) * 0.05) / 1000, DefFormat);
+        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) >= ' + floattostr((DistanceFilterValue() * DistanceFilterValue() * 0.05) / 1000, DefFormat);
     End
     Else Begin
       Query := query + pre +
         '((c.lat - ' + floattostr(loclat, DefFormat) + ')*' +
         '(c.lat - ' + floattostr(loclat, DefFormat) + ')) + ' +
         '((c.lon - ' + floattostr(loclon, DefFormat) + ')*' +
-        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) <= ' + floattostr((StrToFloatdef(Edit2.Text, 0, DefFormat) * StrToFloatdef(Edit2.Text, 0, DefFormat) * 0.15) / 1000, DefFormat);
+        '(c.lon - ' + floattostr(loclon, DefFormat) + ')) <= ' + floattostr((DistanceFilterValue() * DistanceFilterValue() * 0.15) / 1000, DefFormat);
     End;
   End;
-  StartSQLQuery(query);
+  If Not StartSQLQuery(query) Then exit; // Die Fehlermeldung kam schon
   QueryToMainGrid(t);
   If AddSearchRemember(Combobox2.Text) Then RefreshSearchRemember();
 End;
@@ -4540,7 +4682,8 @@ Begin
     If key = VK_S Then Begin // Forward Set Custom Flag
       MenuItem62Click(Nil);
     End;
-    If key = VK_C Then Begin // Forwart Cleat Custom Flag
+    // Ist im Suchfeld Text markiert, dann will der Benutzer diesen kopieren und nicht die Markierungen löschen
+    If (key = VK_C) And Not ((Sender = ComboBox2) And (ComboBox2.SelLength > 0)) Then Begin // Forwart Cleat Custom Flag
       MenuItem63Click(Nil);
     End;
   End;
@@ -4587,7 +4730,8 @@ Begin
     FixCacheTypeNames();
     t := gettickcount64 - t;
     showmessage(format(RF_Imported_Caches_in, [i, PrettyTime(t)], DefFormat));
-    If StringGrid1.RowCount <> 1 Then Begin
+    // Wurde nichts importiert oder abgebrochen, dann sind die angezeigten Caches nicht veraltet sondern nur nicht dran gekommen
+    If (StringGrid1.RowCount <> 1) And (i > 0) And (Not Form4.Abbrechen) Then Begin
       If id_yes = Application.MessageBox(pchar(R_All_Shown_Caches_have_not_been_updated_mar_as_archived), pchar(R_Question), MB_YESNO Or MB_ICONQUESTION) Then Begin
         // 1. Alle Anwählen
         MenuItem44Click(Nil);
@@ -4881,6 +5025,9 @@ Begin
     exit;
   End;
   r := StringGrid1.Selection;
+  If assigned(Sender) Then Begin // Skripte rufen das hier ohne Sender auf, die sollen durchlaufen
+    If ID_YES <> Application.MessageBox(pchar(format(RF_Delete_selected_caches_from_database, [r.Bottom - r.Top + 1])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
+  End;
   c := 0;
   form1.Enabled := false;
   For i := r.Bottom Downto r.Top Do Begin
@@ -4963,6 +5110,9 @@ Var
   i: integer;
 Begin
   // Remove Mark Archived
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
     CommitSQLTransactionQuery('Update caches set G_ARCHIVED=0 where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
     // Entfernen des Leading "A"
@@ -4977,6 +5127,9 @@ Var
   i: integer;
 Begin
   // Mark as Archived
+  If (row <= 0) Or (row >= StringGrid1.RowCount) Then Begin
+    exit;
+  End;
   For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
     CommitSQLTransactionQuery('Update caches set G_ARCHIVED=1 where name = "' + StringGrid1.Cells[MainColGCCode, i] + '"');
     StringGrid1.Cells[MainColType, i] := AddCacheTypeSpezifier(StringGrid1.Cells[MainColType, i], 'A');
@@ -4990,11 +5143,13 @@ Var
   r: TRect;
 Begin
   // Select all
+  If StringGrid1.RowCount <= 1 Then exit;
   r.Left := 0;
   r.Right := StringGrid1.ColCount - 1;
   r.top := 1;
   r.Bottom := StringGrid1.RowCount - 1;
   StringGrid1.Selection := r;
+  row := 1; // Das Setzen von Selection löst kein OnSelectCell aus
 End;
 
 Procedure TForm1.MenuItem46Click(Sender: TObject);
@@ -5066,9 +5221,13 @@ Begin
   // Exportieren der Selektierten als Pocket Query
   If SaveDialog1.Execute Then Begin
     t := GetTickCount64;
-    ExportAsPocketQuery(SaveDialog1.FileName);
-    t := GetTickCount64 - t;
-    showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
+    If Not ExportAsPocketQuery(SaveDialog1.FileName) Then Begin
+      showmessage(format(RF_Error_could_not_create, [SaveDialog1.FileName]));
+    End
+    Else Begin
+      t := GetTickCount64 - t;
+      showmessage(format(RF_Finished_after, [PrettyTime(t)], DefFormat));
+    End;
   End;
 End;
 

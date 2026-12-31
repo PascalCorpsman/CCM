@@ -142,10 +142,10 @@ Begin
   j := -1;
   While i < length(result) Do Begin
     If j = -1 Then Begin
-      If result[i] = '"' Then Begin // Die String Erkennung, darf in Kommentaren nicht getriggert werden.
+      If (result[i] = '"') And (Not instring2) Then Begin // Die String Erkennung, darf in Kommentaren nicht getriggert werden.
         instring := Not instring;
       End;
-      If result[i] = '''' Then Begin // Die String Erkennung, darf in Kommentaren nicht getriggert werden.
+      If (result[i] = '''') And (Not instring) Then Begin // Die String Erkennung, darf in Kommentaren nicht getriggert werden.
         instring2 := Not instring2;
       End;
       If (Not instring) And (Not instring2) Then Begin
@@ -218,10 +218,10 @@ Begin
   t := '';
   Try
     For i := 1 To length(aText) Do Begin
-      If aText[i] = '"' Then Begin // Die String Erkennung
+      If (aText[i] = '"') And (Not instring2) Then Begin // Die String Erkennung
         instring := Not instring;
       End;
-      If aText[i] = '''' Then Begin // Die String Erkennung
+      If (aText[i] = '''') And (Not instring) Then Begin // Die String Erkennung
         instring2 := Not instring2;
       End;
       t := t + aText[i];
@@ -412,7 +412,7 @@ Begin
         data := data + FloatToStr(SQLQuery.Fields[i].AsFloat, defformat);
       End
       Else Begin
-        data := data + '''' + SQLQuery.Fields[i].AsString + '''';
+        data := data + '''' + StringReplace(SQLQuery.Fields[i].AsString, '''', '''''', [rfReplaceAll]) + '''';
       End;
     End;
     res.add(Prefix + data + ');');

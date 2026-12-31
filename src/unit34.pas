@@ -91,6 +91,7 @@ Begin
   While length(s) <> 0 Do Begin
     t := trim(copy(s, 1, pos(',', s) - 1));
     delete(s, 1, pos(',', s));
+    If t = '' Then Continue; // Doppelte oder abschließende Kommas
     t := Uppercase(t);
     // Komfortfunktion Anfügen GC, sollte das fehlern :)
     If pos('GC', t) <> 1 Then Begin
@@ -108,7 +109,7 @@ Begin
       Else Begin
         gi.State := csNotFound;
       End;
-      gi.Description := SQLQuery.Fields[0].AsString;
+      gi.Description := FromSQLString(SQLQuery.Fields[0].AsString);
     End;
     // 2. Wir haben die Dose nicht, also schauen wir online nach
     If gi.GC_Code = '' Then Begin

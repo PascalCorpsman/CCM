@@ -1046,6 +1046,7 @@ Var
   RefresStatsMethod: TRefresStatsMethod = Nil;
   DefFormat: TFormatSettings;
   VeryFirstStartofCCM: Boolean = false; // True, wenn der ccm das erste mal gestartet wird (ccm.ini nicht vorhanden)
+  SQLErrorCount: integer = 0; // Anzahl der fehlgeschlagenen CommitSQLTransactionQuery Aufrufe, bei jedem davon ist alles seit dem letzten SQLTransaction.Commit verworfen worden
 
 Procedure Initccm(Lazy: Boolean); // Initialisiert die internen Variablen und Strukturen (sowie die .ini Datei), im CCM mus lazy = false sein !!
 
@@ -1107,7 +1108,7 @@ Function TB_CommitSQLTransactionQuery(aText: String): Boolean;
  *)
 Function ImportGPXFile(Filename: String): integer;
 Function ImportZIPFile(Filename: String): integer;
-Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen
+Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen, -1 = Abbruch oder Fehler
 
 (*
  * Lädt einen Cache aus der Datenbank wenn Result.GC_Code = '' dann Fehler
@@ -1647,6 +1648,7 @@ Begin
     ltWebcamPhotoTaken: result := 'Webcam photo taken';
     ltUnattempted: result := 'Unattempted';
     ltDidNotFoundit: result := 'Didn''t find it';
+    ltWriteNote: result := 'Write note';
   Else Begin
       Raise Exception.Create('LogTypeToEnglishString, missing type (the logtype is not compatible with garmin logtypes).');
     End;
@@ -2185,6 +2187,7 @@ Var
   y, m, d, h, n, s, z: String;
   ip, fp: integer;
   Block: Boolean;
+  fs: TFormatSettings;
 Begin
   Result := -1; // beruhigt den Compiler, ..
   Try
@@ -2256,7 +2259,11 @@ Begin
     End;
     // Wenn alles geklappt hat, muss sich die Inverse wieder bilden lassen ;)
     // z := FormatDateTime(Format, Result); -- Zum Debuggen
-    If lowercase(FormatDateTime(Format, Result)) <> lowercase(Input) Then Begin
+    // ":" und "/" stehen in FormatDateTime für die Trenner des Systems, hier sind aber genau diese Zeichen gemeint
+    fs := DefFormat;
+    fs.TimeSeparator := ':';
+    fs.DateSeparator := '/';
+    If lowercase(FormatDateTime(Format, Result, fs)) <> lowercase(Input) Then Begin
       Result := -1;
     End;
   Except
@@ -2283,6 +2290,9 @@ Begin
   If pos('+', value) <> 0 Then Begin
     value := copy(value, 1, pos('+', value) - 1);
   End;
+  If (pos('T', value) <> 0) And (PosRev('-', value) > pos('T', value)) Then Begin
+    value := copy(value, 1, PosRev('-', value) - 1);
+  End;
   // Bei Manchen Datensätzen, fehlt hinten das ss (z.B. wenn man exakt zur Vollen Minute geloggt hat)
   s := copy(value, pos(':', value) + 1, length(value));
   If pos(':', s) = 0 Then Begin // das : muss 2 mal vorkommen => der SS Teil ist 00
@@ -2303,7 +2313,7 @@ End;
 
 Function GetTime(datetime: TDatetime): String;
 Begin
-  result := FormatDateTime('YYYY-MM-DD', datetime) + 'T' + FormatDateTime('HH:NN:SS', datetime) + 'Z';
+  result := FormatDateTime('YYYY-MM-DD', datetime) + 'T' + FormatDateTime('HH":"NN":"SS', datetime) + 'Z'; // Ohne die "" würde der Trenner des Systems verwendet
 End;
 
 Procedure NewDocGPX(Out Doc: TXMLDocument; Out gpx: TDOMNode);
@@ -2367,7 +2377,7 @@ Var
   u: String;
 Begin
   Query := RemoveCommentFromSQLQuery(Query);
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   Query := StringReplace(query, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.StartSQLQuery(tb_SQLQuery, Query);
 End;
@@ -2377,7 +2387,7 @@ Var
   u: String;
 Begin
   Query := RemoveCommentFromSQLQuery(Query);
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   Query := StringReplace(query, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.StartSQLQuery(SQLQuery, Query);
 End;
@@ -2393,7 +2403,7 @@ Var
   u: String;
 Begin
   result := false;
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   aText := StringReplace(aText, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.CommitSQLTransactionQuery(tb_SQLQuery, aText, Nil);
   If Not result Then Begin
@@ -2405,10 +2415,11 @@ Function CommitSQLTransactionQuery(aText: String): Boolean;
 Var
   u: String;
 Begin
-  u := GetValue('General', 'Username', '');
+  u := ToSQLString(GetValue('General', 'Username', '')); // In der Datenbank steht der Finder auch in dieser Form
   aText := StringReplace(aText, '%username%', u, [rfIgnoreCase, rfReplaceAll]);
   result := usqlite_helper.CommitSQLTransactionQuery(SQLQuery, aText, Nil);
   If Not result Then Begin
+    inc(SQLErrorCount);
     SQLTransaction.Rollback;
   End;
 End;
@@ -2613,7 +2624,7 @@ End;
 
 Procedure DelWaypoint(wp: TWaypoint);
 Begin
-  CommitSQLTransactionQuery('Delete from waypoints where CACHE_NAME="' + wp.GC_Code + '" and name="' + wp.Name + '"');
+  CommitSQLTransactionQuery('Delete from waypoints where CACHE_NAME="' + wp.GC_Code + '" and name="' + ToSQLString(wp.Name) + '"');
   SQLTransaction.Commit;
 End;
 
@@ -2657,15 +2668,33 @@ Begin
   End;
 End;
 
+// Liefert das Attribut oder '', wenn es nicht existiert
+Function GetNodeAttrib(Node: TDOMNode; AttribName: String): String;
+Var
+  n: TDOMNode;
+Begin
+  result := '';
+  If Not assigned(Node.Attributes) Then exit; // z.B. bei Kommentaren
+  n := Node.Attributes.GetNamedItem(AttribName);
+  If assigned(n) Then result := n.NodeValue;
+End;
+
+// Die Codes stehen unverändert zwischen "" in den SQL-Queries
+Function CleanCode(Value: String): String;
+Begin
+  result := StringReplace(trim(Value), '"', '', [rfReplaceAll]);
+End;
+
 Function LoadWPTTag(Node: TDOMNode; Out Waypoint: TWaypoint): Boolean;
 Begin
   result := false;
-  Waypoint.Lat := strtofloat(Node.Attributes.GetNamedItem('lat').NodeValue, DefFormat);
-  Waypoint.Lon := strtofloat(Node.Attributes.GetNamedItem('lon').NodeValue, DefFormat);
+  If Node.NodeName <> 'wpt' Then exit; // z.B. Kommentare, <extensions>, <rte> oder <trk>
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lat'), Waypoint.Lat, DefFormat) Then exit;
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lon'), Waypoint.Lon, DefFormat) Then exit;
   Waypoint.Time := GetTag(Node, 'time');
   Waypoint.Name := GetTag(Node, 'name');
   If length(Waypoint.Name) < 3 Then exit;
-  Waypoint.GC_Code := 'GC' + copy(Waypoint.Name, 3, length(Waypoint.Name));
+  Waypoint.GC_Code := CleanCode('GC' + copy(Waypoint.Name, 3, length(Waypoint.Name)));
   Waypoint.cmt := GetTag(Node, 'cmt');
   Waypoint.Desc := GetTag(Node, 'desc');
   Waypoint.URL := GetTag(Node, 'url');
@@ -2688,7 +2717,7 @@ Function LoadWPTTag(Node: TDOMNode; Out Cache: TCache): Boolean;
 
   Function LoadLogTag(Node: TDOMNode): TLog;
   Begin
-    result.id := strtointdef(node.Attributes.GetNamedItem('id').NodeValue, 0); // Wenn die Log ID-Nicht stimmt ist uns das Egal
+    result.id := strtointdef(GetNodeAttrib(node, 'id'), 0); // Wenn die Log ID-Nicht stimmt ist uns das Egal
     result.date := GetTag(node, 'groundspeak:date');
     result.Type_ := GetTag(node, 'groundspeak:type');
     result.Finder := GetTag(node, 'groundspeak:finder');
@@ -2705,8 +2734,9 @@ Var
   log: TLog;
 Begin
   result := false;
-  cache.Lat := strtofloat(Node.Attributes.GetNamedItem('lat').NodeValue, DefFormat);
-  cache.Lon := strtofloat(Node.Attributes.GetNamedItem('lon').NodeValue, DefFormat);
+  If Node.NodeName <> 'wpt' Then exit; // z.B. Kommentare, <extensions>, <rte> oder <trk>
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lat'), cache.Lat, DefFormat) Then exit;
+  If Not TryStrToFloat(GetNodeAttrib(Node, 'lon'), cache.Lon, DefFormat) Then exit;
   cache.Cor_Lat := -1; // Initialisieren mit nicht Modifizierten Koordinaten
   cache.Cor_Lon := -1; // Initialisieren mit nicht Modifizierten Koordinaten
   cache.note := ''; // Initialisieren mit keine Note
@@ -2749,7 +2779,7 @@ Begin
     End;
   End;
   cache.Time := GetTag(Node, 'time');
-  cache.GC_Code := GetTag(Node, 'name');
+  cache.GC_Code := CleanCode(GetTag(Node, 'name'));
   cache.Desc := GetTag(Node, 'desc');
   cache.URL := GetTag(Node, 'url');
   cache.URL_Name := GetTag(Node, 'urlname');
@@ -2765,16 +2795,17 @@ Begin
   If Not assigned(gsc) Then Begin
     exit;
   End;
-  cache.G_ID := strtointdef(gsc.Attributes.GetNamedItem('id').NodeValue, -1);
+  cache.G_ID := strtointdef(GetNodeAttrib(gsc, 'id'), -1);
   If cache.G_ID = -1 Then Begin // das Importieren hat nicht geklappt
     cache.G_ID := 0;
-    gsaknote := lowercase(gsc.Attributes.GetNamedItem('id').NodeValue);
+    gsaknote := lowercase(GetNodeAttrib(gsc, 'id'));
     If pos('gc', gsaknote) = 1 Then Begin // Es handelt sich offensichtlich um einen GC-Code also berechnen wir die ID einfach geschwind.
       cache.G_ID := GCCodeToGCiD(gsaknote);
     End;
   End;
-  cache.G_Available := lowercase(gsc.Attributes.GetNamedItem('available').NodeValue) = 'true';
-  cache.G_Archived := lowercase(gsc.Attributes.GetNamedItem('archived').NodeValue) = 'true';
+  cache.G_Archived := lowercase(GetNodeAttrib(gsc, 'archived')) = 'true';
+  cache.G_Available := (lowercase(GetNodeAttrib(gsc, 'available')) = 'true') Or
+    ((GetNodeAttrib(gsc, 'available') = '') And (Not cache.G_Archived));
   //cache.G_Need_Archived := false;
   cache.G_Found := 0; // Initialisieren mit nicht gefunden
   n := gsc.Attributes.GetNamedItem('xmlns:groundspeak');
@@ -2785,7 +2816,7 @@ Begin
     cache.G_XMLNs := ''; // Gibt wohl keine XML Def..
   End;
   cache.g_Name := GetTag(gsc, 'groundspeak:name');
-  cache.G_Placed_By := GetTag(gsc, 'placed_by');
+  cache.G_Placed_By := GetTag(gsc, 'groundspeak:placed_by');
   cache.G_Type := GetTag(gsc, 'groundspeak:type');
   (*
    * Manche Caches werden "Komisch" getypt, das wird gleich im Keim erledigt.
@@ -2803,8 +2834,8 @@ Begin
   If assigned(gsa) Then Begin
     setlength(Cache.G_Attributes, gsa.ChildNodes.count);
     For i := 0 To gsa.ChildNodes.count - 1 Do Begin
-      Cache.G_Attributes[i].id := strtoint(gsa.ChildNodes[i].Attributes.GetNamedItem('id').NodeValue);
-      Cache.G_Attributes[i].inc := strtoint(gsa.ChildNodes[i].Attributes.GetNamedItem('inc').NodeValue);
+      Cache.G_Attributes[i].id := strtointdef(GetNodeAttrib(gsa.ChildNodes[i], 'id'), 0);
+      Cache.G_Attributes[i].inc := strtointdef(GetNodeAttrib(gsa.ChildNodes[i], 'inc'), 1);
       If assigned(gsa.ChildNodes[i].FirstChild) Then Begin // Opencaching.de hat nicht immer alle Attribute gelabeled
         Cache.G_Attributes[i].Attribute_Text := gsa.ChildNodes[i].FirstChild.NodeValue;
       End
@@ -2816,8 +2847,8 @@ Begin
   Else Begin
     setlength(Cache.G_Attributes, 0);
   End;
-  cache.G_Difficulty := strtofloat(GetTag(gsc, 'groundspeak:difficulty'), DefFormat);
-  cache.G_Terrain := strtofloat(GetTag(gsc, 'groundspeak:terrain'), DefFormat);
+  cache.G_Difficulty := strtofloatdef(GetTag(gsc, 'groundspeak:difficulty'), 1, DefFormat);
+  cache.G_Terrain := strtofloatdef(GetTag(gsc, 'groundspeak:terrain'), 1, DefFormat);
   cache.G_Country := GetTag(gsc, 'groundspeak:country');
   cache.G_State := GetTag(gsc, 'groundspeak:state');
   cache.G_Short_Description := GetTag(gsc, 'groundspeak:short_description');
@@ -2981,19 +3012,18 @@ Begin
     StartSQLQuery('select c.name, c.lat, c.lon, cor_lat, cor_lon from caches c where c.G_NAME="' + ToSQLString(cache.G_Name) + '"'
       + ' And ((c.lat - ' + floattostr(Cache.Lat, DefFormat) + ')*(c.lat - ' + floattostr(Cache.Lat, DefFormat) + ')) + ((c.lon - ' + floattostr(Cache.Lon, DefFormat) + ')*(c.lon - ' + floattostr(Cache.Lon, DefFormat) + ')) <= 0.001'
       );
-    If Not SQLQuery.EOF Then Begin
-      For i := 0 To SQLQuery.RecordCount - 1 Do Begin
-        lat := SQLQuery.Fields[3].AsFloat;
-        lon := SQLQuery.Fields[4].AsFloat;
-        If (lat = -1) Or (lon = -1) Then Begin
-          lat := SQLQuery.Fields[1].AsFloat;
-          lon := SQLQuery.Fields[2].AsFloat;
-        End;
-        If distance2(cache.Lat, cache.Lon, lat, lon) <= 5 Then Begin
-          cache.GC_Code := SQLQuery.Fields[0].AsString;
-          b := false;
-        End;
+    While b And (Not SQLQuery.EOF) Do Begin
+      lat := SQLQuery.Fields[3].AsFloat;
+      lon := SQLQuery.Fields[4].AsFloat;
+      If (lat = -1) Or (lon = -1) Then Begin
+        lat := SQLQuery.Fields[1].AsFloat;
+        lon := SQLQuery.Fields[2].AsFloat;
       End;
+      If distance2(cache.Lat, cache.Lon, lat, lon) <= 5 Then Begin
+        cache.GC_Code := SQLQuery.Fields[0].AsString;
+        b := false;
+      End;
+      SQLQuery.Next;
     End;
     // Suchen eines neuen Namens für den Cache
     While b Do Begin
@@ -3006,7 +3036,7 @@ Begin
   s := GetValue('General', 'UserName', '');
   If (s <> '') Then Begin
     If GetValue('General', 'DontImportFoundCaches', '1') = '1' Then Begin
-      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + s + '" and type = "Found it"');
+      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + ToSQLString(s) + '" and type = "Found it"');
       If SQLQuery.Fields[0].AsInteger <> 0 Then Begin
         exit; // Den Cache haben wir bereits gefunden, und er ist eh schon in der Datenbank => nicht mehr importieren
       End;
@@ -3017,7 +3047,7 @@ Begin
     End
     Else Begin
       // Den Cache haben wir schon gefunden, sollen ihn aber trotzdem importieren, also markieren wir ihn nun als gefunden.
-      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + s + '" and type = "Found it"');
+      StartSQLQuery('select count(*) from logs where cache_name="' + cache.GC_Code + '" and finder="' + ToSQLString(s) + '" and type = "Found it"');
       If SQLQuery.Fields[0].AsInteger <> 0 Then Begin
         FoundVal := 1;
       End;
@@ -3061,6 +3091,10 @@ Begin
       cache.Note := FromSQLString(SQLQuery.Fields[3].AsString);
     End;
     cache.G_found := FoundVal;
+    // Von Hand oder beim Online Loggen als gefunden markiert, das darf nicht wieder verloren gehen
+    If (cache.G_Found = 0) And (SQLQuery.Fields[4].AsInteger <> 0) Then Begin
+      cache.G_Found := SQLQuery.Fields[4].AsInteger;
+    End;
     // Der Cache hat keine Favs definiert, aber evtl die Datenbank, das sollte dann nicht überschrieben werden
     If cache.Fav <= 0 Then Begin
       cache.fav := SQLQuery.Fields[5].AsInteger;
@@ -3151,7 +3185,7 @@ Begin
     c := 0;
     // Nun vergleichen wir via Platou Suche welche Logs wir schon haben und welche nicht, nur neue werden hinzugefügt, existierende werden "gemerkt"
     For i := 0 To high(Cache.Logs) Do Begin
-      While (c < high(ids)) And (Cache.Logs[i].id < ids[c].id) Do
+      While (c < high(ids)) And (ids[c].id < Cache.Logs[i].id) Do
         inc(c);
       c := min(high(ids), c);
       If assigned(ids) And (ids[c].id = Cache.Logs[i].id) Then Begin
@@ -3212,7 +3246,7 @@ Begin
     c := 0;
     // Nun vergleichen wir via Platou Suche welche Attribute wir schon haben und welche nicht, nur neue werden hinzugefügt, existierende werden "gemerkt"
     For i := 0 To high(Cache.G_Attributes) Do Begin
-      While (c < high(ids)) And (Cache.G_Attributes[i].id < ids[c].id) Do
+      While (c < high(ids)) And (ids[c].id < Cache.G_Attributes[i].id) Do
         inc(c);
       c := min(high(ids), c);
       If assigned(ids) And (ids[c].id = Cache.G_Attributes[i].id) Then Begin
@@ -3263,6 +3297,9 @@ Var
   i: Integer;
 Begin
   result := false;
+  // Ein doppelter Cache in der Datei würde sonst alles verwerfen, was bis hier importiert wurde (Rollback)
+  StartSQLQuery('select count(*) from caches where name="' + Cache.GC_Code + '"');
+  If SQLQuery.Fields[0].AsInteger <> 0 Then exit;
   // Der Eigentliche Cache
   // Todo: Hier scheint das Customer Flag zu fehlen, ist eh 0 in dem Fall, aber sollte schon rein, ..
   CommitSQLTransactionQuery('Insert into caches (' +
@@ -3339,121 +3376,111 @@ Begin
   result := true;
 End;
 
+// Lädt eine GPX-Datei, Nil wenn es keine gültige XML-Datei ist
+Function LoadGPXDocument(Filename: String): TXMLDocument;
+Begin
+  result := Nil;
+  Try
+    ReadXMLFile(result, Filename);
+  Except
+    FreeAndNil(result);
+  End;
+End;
+
 Function ImportGPXFile(Filename: String): integer;
 Var
   Doc: TXMLDocument;
   wpt, gpx: TDOMNode;
   Cache: TCache;
   Waypoint: TWaypoint;
-  wpts: integer;
+  Errors, wpts: integer;
 Begin
   result := 0;
   wpts := 0;
+  Errors := SQLErrorCount;
   If assigned(RefresStatsMethod) Then
     RefresStatsMethod(filename, result, wpts, true);
-  // 1. Laden des Caches
-  doc := TXMLDocument.Create;
-  Try
-    ReadXMLFile(doc, Filename);
-  Except
-    result := 0;
-    doc.free;
-    exit;
-  End;
+  // 1. Laden der Datei
+  doc := LoadGPXDocument(Filename);
+  If Not assigned(doc) Then exit;
   gpx := doc.FindNode('gpx');
   If Not assigned(gpx) Then Begin
     doc.free;
     exit;
   End;
+  // 2. Eintragen aller Caches und Wegpunkte in die Datenbank
   wpt := gpx.FindNode('wpt');
-  If Not assigned(wpt) Then Begin
-    doc.free;
-    exit;
-  End;
-  If Not LoadWPTTag(wpt, cache) Then Begin
-    doc.free;
-    exit;
-  End;
-  // 2. Eintragen des Caches in die Datenbank
-  If Not CacheToDB(cache, false, true) Then Begin
-    doc.free;
-    exit;
-  End;
-  If GetValue('General', 'DeleteImportedFiles', '0') = '1' Then Begin
-    DeleteFileUTF8(Filename);
-  End;
-  SQLTransaction.Commit;
-  result := 1;
-  // 3. Eintragen aller Wegpunkte des Caches
-  wpt := wpt.NextSibling;
   While assigned(wpt) Do Begin
-    If LoadWPTTag(wpt, Waypoint) Then Begin
-      If WaypointToDB(Waypoint, true) Then Begin
-        inc(wpts);
-        If wpts Mod 5 = 0 Then Begin
+    If LoadWPTTag(wpt, cache) Then Begin
+      If CacheToDB(cache, false, true) Then Begin
+        inc(result);
+        If result Mod 5 = 0 Then Begin
           If assigned(RefresStatsMethod) Then
             If RefresStatsMethod(filename, result, wpts, false) Then Begin
               result := 0;
+              SQLTransaction.Rollback; // Die halbe Datei darf nicht mit dem nächsten Commit in der Datenbank landen
               doc.free;
               exit;
             End;
         End;
-      End
-      Else Begin
-        // Wenn der Wegpunkt nicht geadded werden kann ist es evtl ein Cache
-        If pos('GC', uppercase(Waypoint.Name)) = 1 Then Begin
-          If LoadWPTTag(wpt, cache) Then Begin
-            inc(result);
-            CacheToDB(cache, false, true);
-            If result Mod 5 = 0 Then Begin
-              If assigned(RefresStatsMethod) Then
-                If RefresStatsMethod(filename, result, wpts, false) Then Begin
-                  result := 0;
-                  doc.free;
-                  exit;
-                End;
-            End;
+      End;
+    End
+    Else Begin
+      // Wenn es kein Cache ist, dann ist es ein Wegpunkt
+      If LoadWPTTag(wpt, Waypoint) Then Begin
+        If WaypointToDB(Waypoint, true) Then Begin
+          inc(wpts);
+          If wpts Mod 5 = 0 Then Begin
+            If assigned(RefresStatsMethod) Then
+              If RefresStatsMethod(filename, result, wpts, false) Then Begin
+                result := 0;
+                SQLTransaction.Rollback;
+                doc.free;
+                exit;
+              End;
           End;
         End;
       End;
+    End;
+    If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+      result := 0;
+      SQLTransaction.Rollback;
+      doc.free;
+      exit;
     End;
     wpt := wpt.NextSibling;
   End;
   SQLTransaction.Commit;
   doc.free;
+  // 3. Erst Löschen wenn auch wirklich alles in der Datenbank ist
+  If (result <> 0) And (GetValue('General', 'DeleteImportedFiles', '0') = '1') Then Begin
+    DeleteFileUTF8(Filename);
+  End;
 End;
 
-Function ImportZIPFile(Filename: String): integer;
+// Importiert alle GPX-Dateien aus Folder
+Function ImportGPXFolder(Folder: String): integer;
 Var
-  z: TUnZipper;
-  folder: String;
   sl: TStringList;
   i: Integer;
   doc: TXMLDocument;
   wpt, gpx: TDOMNode;
   cache: Tcache;
   Waypoint: TWaypoint;
-  wpts: integer;
+  Errors, wpts: integer;
 Begin
   result := 0;
   wpts := 0;
-  // 1. Zip File Extrahieren
-  Folder := IncludeTrailingPathDelimiter(ExtractFilePath(Filename)) + ExtractFileNameOnly(Filename);
-  z := TUnZipper.Create;
-  z.FileName := Filename;
-  z.OutputPath := folder;
-  z.Examine;
-  z.UnZipAllFiles;
-  z.free;
+  Errors := SQLErrorCount;
   sl := findallFiles(Folder);
-  // 2.1 Alle Caches
+  // 1. Alle Caches
   For i := 0 To sl.Count - 1 Do Begin
-    If pos('wpts', sl[i]) = 0 Then Begin
+    If pos('wpts', ExtractFileName(sl[i])) = 0 Then Begin
       If assigned(RefresStatsMethod) Then Begin
         RefresStatsMethod(sl[i], result, wpts, true);
       End;
-      doc := TXMLDocument.Create;
-      ReadXMLFile(doc, sl[i]);
+      doc := LoadGPXDocument(sl[i]);
+      If Not assigned(doc) Then Continue; // z.B. eine beigelegte Readme
       // Eine Liste von Caches
       gpx := doc.FindNode('gpx');
       If assigned(gpx) Then Begin
@@ -3471,6 +3498,7 @@ Begin
                 If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
                   result := 0;
                   doc.free;
+                  sl.free;
                   exit;
                 End;
             End;
@@ -3482,25 +3510,30 @@ Begin
             WaypointToDB(Waypoint, true);
           End;
         End;
+        If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+          result := 0;
+          doc.free;
+          sl.free;
+          exit;
+        End;
         wpt := wpt.NextSibling;
       End;
-      DeleteFileUTF8(sl[i]);
       doc.free;
     End;
   End;
-  SQLTransaction.Commit;
 
-  // 2.2 Alle Wegpunkte
+  // 2. Alle Wegpunkte
   For i := 0 To sl.Count - 1 Do Begin
-    If pos('wpts', sl[i]) <> 0 Then Begin
+    If pos('wpts', ExtractFileName(sl[i])) <> 0 Then Begin
       If assigned(RefresStatsMethod) Then Begin
         If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
           result := 0;
+          sl.free;
           exit;
         End;
       End;
-      doc := TXMLDocument.Create;
-      ReadXMLFile(doc, sl[i]);
+      doc := LoadGPXDocument(sl[i]);
+      If Not assigned(doc) Then Continue;
       // Eine Liste von Caches
       gpx := doc.FindNode('gpx');
       If assigned(gpx) Then Begin
@@ -3517,23 +3550,59 @@ Begin
               If assigned(RefresStatsMethod) Then Begin
                 If RefresStatsMethod(sl[i], result, wpts, false) Then Begin
                   result := 0;
+                  doc.free;
+                  sl.free;
                   exit;
                 End;
               End;
             End;
           End;
         End;
+        If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+          result := 0;
+          doc.free;
+          sl.free;
+          exit;
+        End;
         wpt := wpt.NextSibling;
       End;
-      DeleteFileUTF8(sl[i]);
       doc.free;
     End;
   End;
   SQLTransaction.Commit;
-
-  // 3. Verzeichnis und Datei löschen
-  DeleteDirectory(folder, false);
   sl.free;
+End;
+
+Function ImportZIPFile(Filename: String): integer;
+Var
+  z: TUnZipper;
+  folder: String;
+Begin
+  result := 0;
+  // 1. Zip File Extrahieren, nicht neben die .zip Datei, da könnte es einen gleichnamigen Ordner des Benutzers geben
+  If Not GetWorkDir(Folder) Then exit;
+  Folder := Folder + 'zip_import';
+  If DirectoryExistsUTF8(Folder) Then DeleteDirectory(Folder, false); // Reste eines Abgebrochenen Imports
+  Try
+    z := TUnZipper.Create;
+    Try
+      z.FileName := Filename;
+      z.OutputPath := folder;
+      z.Examine;
+      z.UnZipAllFiles;
+    Finally
+      z.free;
+    End;
+    // 2. Importieren
+    result := ImportGPXFolder(Folder);
+  Except
+    On e: Exception Do Begin
+      ShowMessage(format(RF_Error_Could_Not_import, [Filename + LineEnding + e.Message]));
+    End;
+  End;
+  SQLTransaction.Rollback; // Nach Abbruch oder Fehler darf der halbe Import nicht mit dem nächsten Commit in der Datenbank landen, sonst ist hier nichts mehr offen
+  // 3. Verzeichnis wieder löschen
+  If DirectoryExistsUTF8(Folder) Then DeleteDirectory(folder, false);
 End;
 
 Function ImportNoncheckedGPXFile(Filename: String): integer; // Wie Import Zip, nur ohne entzippen und ohne irgendwelche Datenkonsistenz prüfungen
@@ -3541,14 +3610,16 @@ Var
   doc: TXMLDocument;
   gpx, wpt: TDOMNode;
   cache: TCache;
+  Errors: integer;
 Begin
   result := 0;
-  If pos('wpts', Filename) = 0 Then Begin
+  Errors := SQLErrorCount;
+  If pos('wpts', ExtractFileName(Filename)) = 0 Then Begin
     If assigned(RefresStatsMethod) Then Begin
       RefresStatsMethod(Filename, result, 0, true);
     End;
-    doc := TXMLDocument.Create;
-    ReadXMLFile(doc, Filename);
+    doc := LoadGPXDocument(Filename);
+    If Not assigned(doc) Then exit;
     // Eine Liste von Caches
     gpx := doc.FindNode('gpx');
     If assigned(gpx) Then Begin
@@ -3564,12 +3635,19 @@ Begin
           If result Mod 5 = 0 Then Begin
             If assigned(RefresStatsMethod) Then
               If RefresStatsMethod(Filename, result, 0, false) Then Begin
-                result := 0;
+                result := -1;
+                SQLTransaction.Rollback;
                 doc.free;
                 exit;
               End;
           End;
         End;
+      End;
+      If SQLErrorCount <> Errors Then Begin // z.B. Datenbank gesperrt oder Datenträger voll, die Fehlermeldung kam schon
+        result := -1;
+        SQLTransaction.Rollback;
+        doc.free;
+        exit;
       End;
       wpt := wpt.NextSibling;
     End;
@@ -3584,7 +3662,7 @@ Var
 Begin
   DecodeKoordinate(coord, a, b, c);
   p := Prefix[1];
-  If strtoint(a) < 0 Then
+  If Coord < 0 Then // a ist bei -1 < Coord < 0 auch 0 und hat dann kein Vorzeichen
     p := Prefix[2];
   result := p + format(' %d° %0.2d.%0.3d', [abs(strtoint(a)), abs(strtoint(b)), abs(strtoint(c))], DefFormat);
 End;
@@ -3723,6 +3801,13 @@ End;
 
 Function StringToCoord(Coord: String; Out Lat: Double; Out lon: Double
   ): Boolean;
+
+  // EncodeKoordinate erwartet 1/1000 Minuten => .5 -> .500, .1234 -> .123
+  Function FixDecimals(Value: String): String;
+  Begin
+    result := copy(Value + '000', 1, 3);
+  End;
+
 Var
   a, b, c, s, slat, slon: String;
   scale: integer;
@@ -3750,7 +3835,7 @@ Begin
     a := trim(copy(s, 1, pos('°', s) - 1));
     delete(s, 1, pos('°', s) + 1);
     b := trim(copy(s, 1, pos('.', s) - 1));
-    c := trim(copy(s, pos('.', s) + 1, length(s)));
+    c := FixDecimals(trim(copy(s, pos('.', s) + 1, length(s))));
     EncodeKoordinate(lat, inttostr(strtoint(a) * scale), inttostr(strtoint(b) * scale), inttostr(strtoint(c) * scale));
     // Longitude encodieren
     s := slon;
@@ -3762,7 +3847,7 @@ Begin
     a := trim(copy(s, 1, pos('°', s) - 1));
     delete(s, 1, pos('°', s) + 1);
     b := trim(copy(s, 1, pos('.', s) - 1));
-    c := trim(copy(s, pos('.', s) + 1, length(s)));
+    c := FixDecimals(trim(copy(s, pos('.', s) + 1, length(s))));
     EncodeKoordinate(lon, inttostr(strtoint(a) * scale), inttostr(strtoint(b) * scale), inttostr(strtoint(c) * scale));
     If (lat <> -1) And (lon <> -1) Then Begin
       result := true;
@@ -3800,7 +3885,7 @@ Begin
   // 2) Winkel Gamma ermitteln:
   cosarg := max(-1.0, min(1.0, (cos(c) - cos(a) * sin(Lat)) / sin(a) / cos(Lat))); // Auf Manchen Systemen kommt ein Wert außerhalb [-1.0 .. 1.0] raus, das ist nicht erlaubt.
   gamma := ArcCos(cosarg);
-  If alpha < pi Then Begin
+  If sin(alpha) >= 0 Then Begin // Alfa darf auch < 0 oder > 2*Pi sein
     //L2 = L1 + Gamma für Alfa < Pi (dimensionslose Größe, Winkel im Bogenmaß)
     oLon := Lon + gamma;
   End
@@ -3810,6 +3895,9 @@ Begin
   End;
   oLat := RadToDeg(oLat);
   oLon := RadToDeg(oLon);
+  // Projektion über die Datumsgrenze hinweg
+  If oLon > 180 Then oLon := oLon - 360;
+  If oLon < -180 Then oLon := oLon + 360;
 End;
 
 Procedure StringCoordToComboboxEdit(Coord: String; LatCom: tcombobox;
@@ -3929,10 +4017,11 @@ Var
   m2, m: TMemoryStream;
   p, si: int64;
   s, t, buffer: String;
-  c: WideChar;
+  c, c2: WideChar;
+  us: UnicodeString;
   inString: Boolean;
   b1, b2: Byte;
-  i, j: Integer;
+  i: Integer;
 Begin
   result := Nil;
   If Not FileExistsUTF8(Filename) Then exit;
@@ -3972,7 +4061,7 @@ Begin
     End
     Else Begin
       // Keine Bekannte BOM
-      If (b1 = $47) And (B2 = $43) Then Begin // Die Datei beginnt mit "GC"
+      If ((b1 = $47) And (B2 = $43)) Or ((b1 = $EF) And (b2 = $BB)) Then Begin // Die Datei beginnt mit "GC" oder der UTF8-BOM (z.B. mit einem Editor bearbeitet)
         // Die Datei die wir hier laden ist von IOS
         // IOS setzt als CRT #13 #13 #10 ein
         // Die Zeichen sind UTF8 Codiert
@@ -3982,15 +4071,10 @@ Begin
         m.Clear;
         For i := 0 To sl.count - 1 Do Begin
           s := trim(sl[i]);
+          If (i = 0) And (pos(#$EF#$BB#$BF, s) = 1) Then delete(s, 1, 3);
           If s <> '' Then Begin // Das Merkwürdige IOS CRT wird als immer eine Leere Zeile interpretiert, die wird hier ignoriert
-            For j := 1 To UTF8Length(s) Do Begin
-              c := UTF8ToUTF16(UTF8Copy(s, j, 1))[1];
-              m.Write(c, sizeof(c));
-            End;
-            c := UTF8ToUTF16(#13)[1];
-            m.Write(c, sizeof(c));
-            c := UTF8ToUTF16(#10)[1];
-            m.Write(c, sizeof(c));
+            us := UTF8ToUTF16(s + #13#10);
+            m.Write(us[1], length(us) * sizeof(us[1]));
           End;
         End;
         sl.free;
@@ -4001,18 +4085,36 @@ Begin
       End;
     End;
   End;
-  si := m.Size;
+  // Die letzte Zeile muss nicht zwingend mit einem Zeilenumbruch enden
   p := m.position;
+  c := #10;
+  m.Position := m.Size;
+  m.Write(c, sizeof(c));
+  m.Position := p;
+  si := m.Size;
   s := '';
   c := #0;
   inString := false;
   While p < si Do Begin
     m.read(c, sizeof(c));
     inc(p, sizeof(c));
-    t := UTF16ToUTF8(c);
+    If (c >= #$D800) And (c <= #$DBFF) And (p < si) Then Begin // Zeichen außerhalb der BMP (z.B. Smileys) bestehen aus 2 WideChars
+      m.read(c2, sizeof(c2));
+      inc(p, sizeof(c2));
+      us := c;
+      us := us + c2;
+      t := UTF16ToUTF8(us);
+    End
+    Else Begin
+      t := UTF16ToUTF8(c);
+    End;
     If t = '"' Then
       inString := Not inString;
     If (t = #10) And (Not inString) Then Begin
+      If trim(s) = '' Then Begin // Leerzeilen sind keine Logs
+        s := '';
+        Continue;
+      End;
       Try
         buffer := s;
         setlength(result, high(Result) + 2);
@@ -4054,59 +4156,44 @@ Function SaveFieldNotesToFile(Const Filename: String; Data: TFieldNoteList
 Var
   m: TMemoryStream;
   f: TFileStream;
-  i, j: integer;
-  c: WideChar;
+  i: integer;
+  us: UnicodeString;
   s: String;
   b: Byte;
 Begin
   result := false;
+  m := TMemoryStream.Create;
   Try
-    m := TMemoryStream.Create;
     // BOM schreiben
     b := $FF;
     m.Write(b, sizeof(b));
     b := $FE;
     m.Write(b, sizeof(b));
     For i := 0 To high(Data) Do Begin
-      data[i].GC_Code := data[i].GC_Code + ',';
-      For j := 1 To UTF8Length(data[i].GC_Code) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].GC_Code, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
-      data[i].Date := data[i].Date + ',';
-      For j := 1 To UTF8Length(data[i].Date) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].Date, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
+      s := data[i].GC_Code + ',' + data[i].Date + ',';
       // Wenn ein "Problem" existiert, muss beim Export wieder ein NM gemacht werden, sonst würde das verloren gehen..
       If data[i].reportProblem <> rptNoProblem Then Begin
-        s := LogTypeToEnglishString(ltNeedsMaintenance) + ',';
+        s := s + LogTypeToEnglishString(ltNeedsMaintenance) + ',';
       End
       Else Begin
-        s := LogTypeToEnglishString(data[i].Logtype) + ',';
-      End;
-      For j := 1 To UTF8Length(s) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(s, j, 1))[1];
-        m.Write(c, SizeOf(c));
+        s := s + LogTypeToEnglishString(data[i].Logtype) + ',';
       End;
       // Wir haben ja einen Kommatext, also muss aus " wieder ein "" werden.
-      data[i].Comment := '"' + Stringreplace(data[i].Comment, '"', '""', [rfReplaceAll]) + '"'#13#10;
-      For j := 1 To UTF8Length(data[i].Comment) Do Begin
-        c := UTF8ToUTF16(UTF8Copy(data[i].Comment, j, 1))[1];
-        m.Write(c, SizeOf(c));
-      End;
+      s := s + '"' + Stringreplace(data[i].Comment, '"', '""', [rfReplaceAll]) + '"'#13#10;
+      us := UTF8ToUTF16(s);
+      m.Write(us[1], length(us) * SizeOf(us[1]));
     End;
     m.Position := 0;
     f := TFileStream.Create(Filename, fmCreate Or fmOpenWrite);
     f.CopyFrom(m, m.Size);
     f.free;
-    m.free;
     result := true;
   Except
     On e: Exception Do Begin
       ShowMessage(e.Message);
     End;
   End;
+  m.free;
 End;
 
 Function CreateNewTBDatabase(Const Filename: String): Boolean;
@@ -4500,7 +4587,8 @@ Begin
   End;
   s := op + 'ccmlang.en';
   t := p + 'ccmlang.en';
-  If Not CopyFile(s, t, [cffOverwriteFile]) Then Begin
+  // Die englische Datei ist nicht im Repository, die Sprachengine legt sie bei Bedarf aus den Texten im Code an
+  If FileExistsUTF8(s) And (Not CopyFile(s, t, [cffOverwriteFile])) Then Begin
     ShowMessage('Error could not copy language file from: "' + s + '" to "' + t + '"'); // Hier gibt es noch keine Sprachunterstützung.
     halt(1);
     exit;

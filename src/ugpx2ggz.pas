@@ -184,19 +184,24 @@ Begin
   // 2. Erstellen eines Zip Files mit allen gpx Dateien und der index.xml
   // writeln('Create output file: ' + ggzfilename);
   z := TZipper.Create;
-  z.FileName := ggzfilename;
-  For i := 0 To gpxlist.Count - 1 Do Begin
-    z.Entries.AddFileEntry(gpxlist[i], 'data' + PathDelim + ExtractFileName(gpxlist[i]));
+  Try
+    z.FileName := ggzfilename;
+    For i := 0 To gpxlist.Count - 1 Do Begin
+      z.Entries.AddFileEntry(gpxlist[i], 'data' + PathDelim + ExtractFileName(gpxlist[i]));
+    End;
+    z.Entries.AddFileEntry(tmpIndexName, 'index' + PathDelim + 'com' + PathDelim + 'garmin' + PathDelim + 'geocaches' + PathDelim + 'v0' + PathDelim + 'index.xml');
+    z.ZipAllFiles;
+    result := true;
+  Except
+    // z.B. GPS-Gerät voll oder nicht mehr verbunden
+    result := false;
   End;
-  z.Entries.AddFileEntry(tmpIndexName, 'index' + PathDelim + 'com' + PathDelim + 'garmin' + PathDelim + 'geocaches' + PathDelim + 'v0' + PathDelim + 'index.xml');
-  z.ZipAllFiles;
   z.free;
   // writeln('Done.');
   // Aufräumen und Raus
   // writeln('Clean tmp file.');
   DeleteFileUTF8(tmpIndexName);
   // writeln('Done.');
-  result := true;
 End;
 
 End.

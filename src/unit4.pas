@@ -46,6 +46,7 @@ Type
      * Result = True => Benutzer hat Abbrechen gedrückt
      *)
     Property Abbrechen: Boolean read FAbbrechen;
+    Procedure ResetAbbrechen; // Setzt Abbrechen zurück ohne das Fenster anzuzeigen
 
     (*
      * Wenn Result = true  => User hat abbrechen gedrückt
@@ -78,6 +79,11 @@ End;
 Procedure TForm4.Button1Click(Sender: TObject);
 Begin
   FAbbrechen := true;
+End;
+
+Procedure TForm4.ResetAbbrechen;
+Begin
+  FAbbrechen := false;
 End;
 
 Function TForm4.RefresStatsMethod(Filename: String; Count, Waypoints: integer;

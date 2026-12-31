@@ -434,6 +434,9 @@ Begin
             liste[high(liste)] := list[j];
           End;
         End;
+        If append Then Begin // Die Zeilen dieses Durchlaufs wieder entfernen, sonst sind sie doppelt
+          form10.StringGrid1.RowCount := form10.StringGrid1.RowCount - length(list);
+        End;
         LoadFieldNoteList(Caller, liste, Append);
       End;
       exit;
@@ -571,7 +574,7 @@ Procedure TForm10.SetSelectedStatesTo(NewState: TLogtype);
 Var
   i: LongInt;
 Begin
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[GPSImportColCacheFoundState, i] := inttostr(LogtypeToLogtypeIndex(NewState));
   End;
 End;
@@ -580,7 +583,7 @@ Procedure TForm10.SetSelectedProblemTo(NewProblem: TReportProblemLogType);
 Var
   i: LongInt;
 Begin
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[GPSImportColCacheProblem, i] := inttostr(ProblemTypeToProblemTypeIndex(NewProblem));
   End;
 End;
@@ -654,7 +657,7 @@ Var
   i: integer;
 Begin
   // Select
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[GPSImportColChecked, i] := '1';
   End;
   Calculate_Selection_Count();
@@ -665,7 +668,7 @@ Var
   i: integer;
 Begin
   // DeSelect
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[GPSImportColChecked, i] := '0';
   End;
   Calculate_Selection_Count();
@@ -684,8 +687,8 @@ Var
 Begin
   // Nachträgliches anfügen weiterer GC-Codes
   s := InputBox(R_Enter_GC_Codes, R_Enter_GC_Codes + ':', '');
-  s := StringReplace(s, ' ', ',', [rfReplaceAll]) + ',';
   If trim(s) = '' Then exit;
+  s := StringReplace(s, ' ', ',', [rfReplaceAll]) + ',';
   // Aus der Eingabe eine Gültige TFieldNoteList erzeugen
   list := Nil;
   While s <> '' Do Begin
@@ -771,6 +774,7 @@ Var
   i: Integer;
 Begin
   // Clear All Customer flags
+  If ID_YES <> Application.MessageBox(pchar(R_Clear_customer_flag_of_all_caches), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING Or MB_DEFBUTTON2) Then exit;
   CommitSQLTransactionQuery('Update caches set Customer_Flag = 0');
   For i := 1 To StringGrid1.RowCount - 1 Do Begin
     StringGrid1.Cells[GPSImportColType, i] := RemoveCacheTypeSpezifier(StringGrid1.Cells[GPSImportColType, i], 'U');
@@ -826,6 +830,7 @@ Begin
   If (trim(StringGrid1.Cells[GPSImportColCacheName, row]) = '') Or
     (trim(StringGrid1.Cells[GPSImportColCacheName, row]) = R_Not_In_Database) Then Begin
     showmessage(R_Not_In_Database);
+    exit;
   End;
   form5.ModifyCoordinate(StringGrid1.Cells[GPSImportColCacheGCCode, row], self);
 End;
@@ -876,7 +881,7 @@ Begin
   CalendarDialog1.Date := now;
   If Not CalendarDialog1.Execute Then exit;
   s := copy(GetTime(CalendarDialog1.Date), 1, 10);
-  For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
+  For i := max(1, StringGrid1.Selection.Top) To StringGrid1.Selection.Bottom Do Begin
     StringGrid1.Cells[GPSImportColCacheFoundDate, i] := s + copy(StringGrid1.Cells[GPSImportColCacheFoundDate, i], 11, length(StringGrid1.Cells[GPSImportColCacheFoundDate, i]));
   End;
 End;
@@ -1358,7 +1363,7 @@ Begin
   // Mark as Logged
   b := false; // Merken ob Caches geloggt werden sollten, welche nicht in der DB sind.
   s := GetValue('General', 'Username', '');
-  id := strtoint(GetValue('General', 'UserID', '-1'));
+  id := strtointdef(GetValue('General', 'UserID', '-1'), -1);
   If (trim(s) = '') Or (id = -1) Then Begin
     showmessage(R_Error_could_not_log_when_username_and_userid_is_not_set);
     exit;
@@ -1397,7 +1402,7 @@ Begin
           Else Begin
             // Bestehenden überschreiben
             CommitSQLTransactionQuery('Update logs set TYPE="' + ToSQLString(StringGrid1.Cells[GPSImportColCacheFoundState, i]) + '"' +
-              ', log_text="' + ToSQLString(ToSQLString(StringGrid1.Cells[GPSImportColCacheComment, i])) + '" ' +
+              ', log_text="' + ToSQLString(StringGrid1.Cells[GPSImportColCacheComment, i]) + '" ' +
               ' where Cache_name="' + StringGrid1.Cells[GPSImportColCacheGCCode, i] + '" and Finder_id = ' + inttostr(id) + ';');
           End;
           CommitSQLTransactionQuery('Update caches set g_found=1 where name="' + StringGrid1.Cells[GPSImportColCacheGCCode, i] + '"');

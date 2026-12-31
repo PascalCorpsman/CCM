@@ -30,8 +30,8 @@ Type
     Code: String;
     Name: String;
     Type_: String;
-    lat: Single;
-    lon: Single;
+    lat: Double;
+    lon: Double;
     file_pos: integer;
     file_len: integer;
     awesomeness: Single;
@@ -55,7 +55,19 @@ Type
 
 Implementation
 
-Uses dialogs;
+(*
+ * Die Texte kommen direkt aus der .gpx Datei und werden beim Schreiben der .ggz wieder maskiert
+ *)
+
+Function DecodeXMLText(Const Value: String): String;
+Begin
+  result := StringReplace(Value, '&lt;', '<', [rfReplaceAll]);
+  result := StringReplace(result, '&gt;', '>', [rfReplaceAll]);
+  result := StringReplace(result, '&quot;', '"', [rfReplaceAll]);
+  result := StringReplace(result, '&apos;', '''', [rfReplaceAll]);
+  result := StringReplace(result, '&#39;', '''', [rfReplaceAll]);
+  result := StringReplace(result, '&amp;', '&', [rfReplaceAll]); // Muss als letztes kommen
+End;
 
 { TGPXParser }
 
@@ -188,34 +200,34 @@ Begin
               // Tag Code
               If pos('<name>', sl[i]) <> 0 Then Begin
                 s := copy(sl[i], pos('<name>', sl[i]) + length('<name>'), length(sl[i]));
-                result[c].Code := copy(s, 1, pos('<', s) - 1);
+                result[c].Code := DecodeXMLText(copy(s, 1, pos('<', s) - 1));
               End;
               // Tag name
-              If pos('<groundspeak:name>', sl[i]) <> 0 Then Begin
+              If (pos('<groundspeak:name>', sl[i]) <> 0) And (result[c].Name = '') Then Begin // Travelbugs haben auch einen Namen
                 s := copy(sl[i], pos('<groundspeak:name>', sl[i]) + length('<groundspeak:name>'), length(sl[i]));
-                result[c].Name := copy(s, 1, pos('<', s) - 1);
+                result[c].Name := DecodeXMLText(copy(s, 1, pos('<', s) - 1));
               End;
               // Tag type
               If (pos('<groundspeak:type>', sl[i]) <> 0) And (result[c].Type_ = '') Then Begin
                 s := copy(sl[i], pos('<groundspeak:type>', sl[i]) + length('<groundspeak:type>'), length(sl[i]));
-                result[c].Type_ := copy(s, 1, pos('<', s) - 1);
+                result[c].Type_ := DecodeXMLText(copy(s, 1, pos('<', s) - 1));
               End;
-              // tag Lat
-              If pos('lat="', sl[i]) <> 0 Then Begin
+              // tag Lat, nur aus dem <wpt ..> selbst, in Beschreibung und Logs kann auch lat=" stehen
+              If (i = 0) And (pos('lat="', sl[i]) <> 0) Then Begin
                 s := copy(sl[i], pos('lat="', sl[i]) + length('lat="'), length(sl[i]));
-                result[c].lat := strtofloat(copy(s, 1, pos('"', s) - 1), DefFormat);
+                result[c].lat := strtofloatdef(copy(s, 1, pos('"', s) - 1), 0, DefFormat);
               End;
               // tag Lon
-              If pos('lon="', sl[i]) <> 0 Then Begin
+              If (i = 0) And (pos('lon="', sl[i]) <> 0) Then Begin
                 s := copy(sl[i], pos('lon="', sl[i]) + length('lon="'), length(sl[i]));
-                result[c].lon := strtofloat(copy(s, 1, pos('"', s) - 1), DefFormat);
+                result[c].lon := strtofloatdef(copy(s, 1, pos('"', s) - 1), 0, DefFormat);
               End;
               // tag awesomeness
               // ??
               // Tag difficulty
               If pos('<groundspeak:difficulty>', sl[i]) <> 0 Then Begin
                 s := copy(sl[i], pos('<groundspeak:difficulty>', sl[i]) + length('<groundspeak:difficulty>'), length(sl[i]));
-                result[c].difficulty := strtofloat(copy(s, 1, pos('<', s) - 1), DefFormat);
+                result[c].difficulty := strtofloatdef(copy(s, 1, pos('<', s) - 1), 1, DefFormat);
               End;
               // Tag size
               If pos('<groundspeak:container>', sl[i]) <> 0 Then Begin
@@ -231,16 +243,14 @@ Begin
                   'small': result[c].size := 3;
                   'regular': result[c].size := 4;
                   'large': result[c].size := 5;
-                Else Begin
-                    showmessage('Kann Größe "' + s + '" für "' + result[c].Code + '" nicht bestimmen.');
-                    halt;
-                  End;
+                Else
+                  result[c].size := -2; // z.B. leer bei Lab Caches, oder andere Größen von anderen Plattformen
                 End;
               End;
               // Tag terrain
               If pos('<groundspeak:terrain>', sl[i]) <> 0 Then Begin
                 s := copy(sl[i], pos('<groundspeak:terrain>', sl[i]) + length('<groundspeak:terrain>'), length(sl[i]));
-                result[c].terrain := strtofloat(copy(s, 1, pos('<', s) - 1), DefFormat);
+                result[c].terrain := strtofloatdef(copy(s, 1, pos('<', s) - 1), 1, DefFormat);
               End;
             End;
             inc(c);

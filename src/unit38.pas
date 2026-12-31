@@ -112,6 +112,7 @@ Var
   tb: TTravelbugRecord;
   i: LongInt;
 Begin
+  If (row < 1) Or (row >= StringGrid1.RowCount) Then exit;
   For i := StringGrid1.Selection.Top To StringGrid1.Selection.Bottom Do Begin
     Form4.RefresStatsMethod(StringGrid1.Cells[TB_DiscoverCode_Col, i], StringGrid1.Selection.Bottom - i + 1, 0, i = StringGrid1.Selection.Top);
     Application.ProcessMessages;
@@ -280,11 +281,14 @@ Begin
     Except
       On e: Exception Do Begin
         ShowMessage(format(RF_Error_Could_not_Connect, [e.Message]));
+        // Wieder zurück auf die Eigene
+        tb_SQLite3Connection.DatabaseName := od;
+        tb_SQLite3Connection.Connected := true;
         exit;
       End;
     End;
     // Die gesamte Quell Datenbank einlesen
-    TB_StartSQLQuery('Select ' +
+    If Not TB_StartSQLQuery('Select ' +
       'TB_Code, ' +
       'Discover_Code, ' +
       'LogState, ' +
@@ -294,8 +298,16 @@ Begin
       'Origin, ' +
       'Current_Goal, ' +
       'About_this_item, ' +
-      'Comment from trackables');
+      'Comment from trackables') Then Begin
+      // Das war keine TB-Datenbank (die Fehlermeldung kam schon), also wieder zurück auf die Eigene
+      tb_SQLite3Connection.Connected := false;
+      tb_SQLite3Connection.DatabaseName := od;
+      tb_SQLite3Connection.Connected := true;
+      exit;
+    End;
     data := Nil;
+    TB_SQLQuery.Last; // Erst danach stimmt RecordCount, sonst sind es maximal die ersten 10
+    TB_SQLQuery.First;
     setlength(data, TB_SQLQuery.RecordCount);
     For j := 0 To TB_SQLQuery.RecordCount - 1 Do Begin
       For i := 0 To high(data[j]) Do Begin

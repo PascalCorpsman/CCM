@@ -97,30 +97,40 @@ End;
 Procedure TForm14.Button3Click(Sender: TObject);
 Var
   c: String;
+  lat, lon: Double;
 Begin
-  c := CoordToString(strtofloat(edit3.text), strtofloat(edit4.text));
+  If Not (TryStrToFloat(trim(edit3.text), lat) And TryStrToFloat(trim(edit4.text), lon)) Then Begin
+    showmessage(R_Could_not_decode);
+    exit;
+  End;
+  c := CoordToString(lat, lon);
   StringCoordToComboboxEdit(c, ComboBox2, Edit1, ComboBox3, Edit2);
 End;
 
 Procedure TForm14.Button4Click(Sender: TObject);
 Var
-  count, index, i: integer;
+  count, index, aktual, i: integer;
 Begin
   // Delete
   // In Ini
   index := GetIndexOfLocation(ComboBox1.Text, true);
   If index = -1 Then exit;
-  If index = strtointdef(GetValue('General', 'AktualLocation', ''), -1) Then Begin
+  aktual := strtointdef(GetValue('General', 'AktualLocation', ''), -1);
+  If index = aktual Then Begin
     If id_no = Application.MessageBox(pchar(format(RF_Deleting_Location, [ComboBox1.Text, ComboBox1.Text])), pchar(R_Warning), MB_YESNO Or MB_ICONWARNING) Then Begin
       exit;
     End;
     Setvalue('General', 'AktualLocation', '');
   End;
+  // Alle Einträge hinter dem Gelöschten rutschen eins nach vorne, auch der Aktuelle
+  If index < aktual Then Begin
+    Setvalue('General', 'AktualLocation', inttostr(aktual - 1));
+  End;
 
   count := strtoint(getValue('Locations', 'Count', '0'));
   For i := index To count - 2 Do Begin
-    SetValue('Locations', 'Name' + inttostr(i), GetValue('Queries', 'Name' + inttostr(i + 1), ''));
-    SetValue('Locations', 'Place' + inttostr(i), GetValue('Queries', 'Place' + inttostr(i + 1), ''));
+    SetValue('Locations', 'Name' + inttostr(i), GetValue('Locations', 'Name' + inttostr(i + 1), ''));
+    SetValue('Locations', 'Place' + inttostr(i), GetValue('Locations', 'Place' + inttostr(i + 1), ''));
   End;
   DeleteValue('Locations', 'Name' + inttostr(count - 1));
   DeleteValue('Locations', 'Place' + inttostr(count - 1));

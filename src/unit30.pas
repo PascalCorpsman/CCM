@@ -174,7 +174,7 @@ Begin
           Case i Of
             IndexHiddenDate: Begin
                 StartSQLQuery('Select time from caches where name = "' + form1.StringGrid1.Cells[MainColGCCode, j] + '"');
-                d := StrToTime(SQLQuery.Fields[0].AsString);
+                d := StrToTime(FromSQLString(SQLQuery.Fields[0].AsString));
                 If d <> -1 Then Begin
                   sa[c, j] := FormatDateTime('DDDDD', d);
                 End
@@ -215,7 +215,7 @@ Begin
                   s := '';
                   For k := 0 To high(wl) Do Begin
                     If lowercase(wl[k].sym) = lowercase('Parking Area') Then Begin
-                      s := s + ' ' + format('%0.6f %0.6f', [wl[k].lat, wl[k].Lon]);
+                      s := s + ' ' + format('%0.6f %0.6f', [wl[k].lat, wl[k].Lon], DefFormat);
                     End;
                   End;
                   If trim(s) = '' Then Begin

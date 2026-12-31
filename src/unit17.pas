@@ -72,7 +72,7 @@ Implementation
 
 {$R *.lfm}
 
-Uses unit1, math, ulanguage;
+Uses unit1, math, ulanguage, usqlite_helper;
 
 { TForm17 }
 
@@ -143,14 +143,27 @@ End;
 Procedure TForm17.Button3Click(Sender: TObject);
 Var
   wp: TWaypoint;
+  i, index: integer;
 Begin
   // Delete Waypoint
   If Not LCLToWP(wp) Then Begin
     showmessage(R_Error_while_parsing_waypoint);
     exit;
   End;
+  // Gelöscht wird der Wegpunkt mit dem Namen aus Edit1, das muss nicht die markierte Zeile sein
+  index := -1;
+  For i := 1 To StringGrid1.RowCount - 1 Do Begin
+    If wp.Name = StringGrid1.Cells[WayPointColName, i] Then Begin
+      index := i;
+      break;
+    End;
+  End;
+  If index = -1 Then Begin
+    showmessage(format(RF_can_not_find_Waypoint_with_title, [wp.Name]));
+    exit;
+  End;
   DelWaypoint(wp);
-  StringGrid1.DeleteRow(StringGrid1.Selection.Top);
+  StringGrid1.DeleteRow(index);
   If StringGrid1.RowCount = 1 Then Begin
     // Die Dose hat gar keine Wegpunkte
     ComboBox1.Text := '';
@@ -213,10 +226,10 @@ Begin
   wp.lat := lat;
   wp.Lon := lon;
   wp.cmt := Memo1.Text;
+  wp.sym := ComboBox1.Text;
   wp.desc := fGC_Code + ' ' + copy(wp.sym, 1, pos(' ', wp.sym) - 1);
   wp.url := '';
   wp.url_name := wp.desc;
-  wp.sym := ComboBox1.Text;
   wp.Type_ := 'Waypoint|' + wp.sym;
   wp.Used := false; // Egal, hat nichts mit der DB zu tun, nur damits initialisiert ist.
   result := true;
@@ -254,8 +267,8 @@ Var
   wl: TWaypointList;
 Begin
   wl := WaypointsFromDB(GC_Code);
-  StartSQLQuery('Select c.G_NAME from caches c where c.NAME = "' + GC_Code + '"');
-  form17.Label2.Caption := GC_Code + ': ' + SQLQuery.Fields[0].AsString;
+  uccm.StartSQLQuery('Select c.G_NAME from caches c where c.NAME = "' + GC_Code + '"');
+  form17.Label2.Caption := GC_Code + ': ' + FromSQLString(SQLQuery.Fields[0].AsString);
   form17.LoadWaypointlist(GC_Code, wl);
 End;
 

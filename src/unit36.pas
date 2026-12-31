@@ -159,7 +159,9 @@ Uses
   LCLIntf,
   LCLType,
   LazFileUtils,
+  math,
   ugctoolwrapper,
+  blcksock,
   LazUTF8;
 
 Const
@@ -226,7 +228,7 @@ Begin
   index := LocateGPSExportIndex(ComboBox2.Text);
   If Index = -1 Then Begin
     // Add
-    c := strtointdef(getvalue('GPSExport', 'Count', '0'), 0);
+    c := max(0, strtointdef(getvalue('GPSExport', 'Count', '0'), 0));
     SetValue('GPSExport', 'Folder' + inttostr(c), ComboBox2.Text);
     SetValue('GPSExport', 'Name' + inttostr(c), Edit8.text);
     Setvalue('GPSExport', 'Count', inttostr(c + 1));
@@ -240,7 +242,7 @@ Begin
   index := LocatePoiExportFilderIndex(ComboBox6.Text);
   If Index = -1 Then Begin
     // Add
-    c := strtointdef(getvalue('GPSPOI', 'Count', '0'), 0);
+    c := max(0, strtointdef(getvalue('GPSPOI', 'Count', '0'), 0));
     SetValue('GPSPOI', 'Folder' + inttostr(c), ComboBox6.Text);
     Setvalue('GPSPOI', 'Count', inttostr(c + 1));
     ComboBox6.Items.Add(ComboBox6.Text);
@@ -256,27 +258,27 @@ Begin
     c := strtoint(getvalue('Scripts', 'Count', '0'));
     n := '';
     For index := 0 To c - 1 Do Begin
-      If getvalue('Scripts', 'Name' + inttostr(index), '') = ComboBox7.Text Then Begin
-        n := ComboBox7.Text; // Das Skript gibt es schon
+      If getvalue('Scripts', 'Name' + inttostr(index), '') = ToSQLString(trim(ComboBox7.Text)) Then Begin
+        n := ToSQLString(trim(ComboBox7.Text)); // Das Skript gibt es schon
         break;
       End;
     End;
     If n = '' Then Begin // Das Skript gibt es noch nicht
       setvalue('Scripts', 'Count', inttostr(c + 1));
-      n := ComboBox7.Text;
+      n := ToSQLString(trim(ComboBox7.Text)); // Der Skript Editor speichert Namen und Verzeichnisse ebenfalls so
       setvalue('Scripts', 'Name' + inttostr(c), n);
     End;
     setvalue('Script_' + n, 'Count', '2');
     setvalue('Script_' + n, 'Type0', inttostr(Script_Export_selection_to_as_ggz));
-    setvalue('Script_' + n, 'Folder0', ComboBox2.Text);
+    setvalue('Script_' + n, 'Folder0', ToSQLString(ComboBox2.Text));
     setvalue('Script_' + n, 'Type1', inttostr(Script_Export_selection_to_as_poi));
-    setvalue('Script_' + n, 'Folder1', ComboBox6.Text);
+    setvalue('Script_' + n, 'Folder1', ToSQLString(ComboBox6.Text));
   End;
   // ---- Geocachevisits.txt
   index := LocateImportGeocacheVisitsIndex(ComboBox3.Text);
   If Index = -1 Then Begin
     // Add
-    c := strtointdef(getvalue('GPSImport', 'Count', '0'), 0);
+    c := max(0, strtointdef(getvalue('GPSImport', 'Count', '0'), 0));
     SetValue('GPSImport', 'Filename' + inttostr(c), ComboBox3.Text);
     SetValue('GPSImport', 'Name' + inttostr(c), Edit12.text);
     Setvalue('GPSImport', 'Count', inttostr(c + 1));
@@ -370,7 +372,7 @@ Begin
   index := LocateExportSpoilerIndex(ComboBox8.Text);
   If Index = -1 Then Begin
     // Add
-    c := strtointdef(getvalue('GPSSpoilerExport', 'Count', '0'), 0);
+    c := max(0, strtointdef(getvalue('GPSSpoilerExport', 'Count', '0'), 0));
     SetValue('GPSSpoilerExport', 'Folder' + inttostr(c), ComboBox8.Text);
     SetValue('GPSSpoilerExport', 'Name' + inttostr(c), Edit10.text);
     Setvalue('GPSSpoilerExport', 'Count', inttostr(c + 1));
@@ -411,6 +413,10 @@ Begin
   // Prolog
   If ListBox1.ItemIndex = -1 Then Begin
     // Neue Datenbank erstellen
+    If trim(edit1.text) = '' Then Begin
+      showmessage(R_error_no_Name_defined);
+      exit;
+    End;
     If Not form1.NewDataBase(Edit1.Text) Then Begin
       showmessage(format(RF_Could_not_Open_Or_Create_Database_Did_you_install_SQLite3, [edit1.text]));
     End;
@@ -637,7 +643,7 @@ Begin
     halt;
   End;
   // Abprüfen SSL Library
-  If (Not FileExists(a + 'libeay32.dll')) Or (Not FileExists(a + 'ssleay32.dll')) Then Begin
+  If SSLImplementation = TSSLNone Then Begin // Synapse hat keine der möglichen Bibliotheken (OpenSSL 3, 1.1, libeay32 ..) gefunden
     showmessage(R_you_did_not_install_the_ssl_library_downloading_logging_and_cache_preview_will_not_work);
   End;
 {$ENDIF}
@@ -683,13 +689,14 @@ Begin
       For i := 0 To strtointdef(getvalue('Locations', 'Count', '0'), 0) - 1 Do Begin
         ComboBox1.Items.Add(getvalue('Locations', 'Name' + inttostr(i), ''));
       End;
-      ComboBox1.ItemIndex := strtoint(getvalue('General', 'AktualLocation', '-1'));
+      ComboBox1.ItemIndex := max(-1, strtointdef(getvalue('General', 'AktualLocation', '-1'), -1));
       ComboBox1Change(Nil);
       result := Start(Index_SetLocation);
       exit;
     End
     Else Begin
-      setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
+      // "Nein" schaltet nur dann ab, wenn noch nichts eingestellt ist, sonst wären die vorhandenen Einstellungen verloren
+      If a = '-1' Then setvalue('General', 'AktualLocation', '-2'); // -1 = undefiniert, >= 0 = Definiert, -2 = Aus
       wStep := Index_SetLocation + 1;
     End;
   End;
@@ -704,9 +711,11 @@ Begin
       exit;
     End
     Else Begin
-      setvalue('General', 'UserName', 'Dummy_Delete_me');
-      setvalue('General', 'UserID', '0');
-      setvalue('General', 'Logcount', '0');
+      If (a = '') And (b = '') Then Begin
+        setvalue('General', 'UserName', 'Dummy_Delete_me');
+        setvalue('General', 'UserID', '0');
+        setvalue('General', 'Logcount', '0');
+      End;
       wStep := Index_Groundspeak_Settings + 1;
     End;
   End
@@ -730,7 +739,7 @@ Begin
         exit;
       End
       Else Begin
-        setvalue('General', 'Logcount', '0');
+        If getvalue('General', 'Logcount', '-1') = '-1' Then setvalue('General', 'Logcount', '0');
         wStep := Index_logCount + 1;
       End;
     End;

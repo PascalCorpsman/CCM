@@ -100,6 +100,7 @@ Var
   i: integer;
 Begin
   // All TBs in Row
+  If (StringGrid1.Selection.Top < 1) Or (StringGrid1.Selection.Top >= StringGrid1.RowCount) Then exit;
   For i := LogOnlineColFirstTB To StringGrid1.ColCount - 1 Do Begin
     StringGrid1.Cells[i, StringGrid1.Selection.Top] := '1';
   End;
@@ -110,6 +111,7 @@ Var
   i: integer;
 Begin
   // No TB in Row
+  If (StringGrid1.Selection.Top < 1) Or (StringGrid1.Selection.Top >= StringGrid1.RowCount) Then exit;
   For i := LogOnlineColFirstTB To StringGrid1.ColCount - 1 Do Begin
     StringGrid1.Cells[i, StringGrid1.Selection.Top] := '0';
   End;
@@ -161,6 +163,7 @@ Begin
   End;
   If (cnt > fFavsAvail) And (fFavsAvail <> -1) Then Begin
     ShowMessage(R_You_do_not_have_that_many_favs_available_to_log);
+    If form4.Visible Then form4.Close;
     Button2.enabled := true;
     self.Enabled := true;
     exit;
@@ -182,6 +185,8 @@ Begin
   If errors <> '' Then Begin
     Showmessage(format(RF_Error_Favs_only_for_found_and_webcam_photo_taken_allowed, [Errors]));
     If form4.Visible Then form4.Close;
+    Button2.enabled := true;
+    self.Enabled := true;
     exit;
   End;
   Errors := '';
@@ -212,7 +217,7 @@ Begin
         form10.UnCheckCache(log.GC_Code);
       End
       Else Begin
-        Errors := LineEnding + GCTGetLastError;
+        Errors := Errors + LineEnding + GCTGetLastError;
         DoNotClose := true; // Todo: Evtl. Sollte sich der Dialog trotzdem Schließen, da das zugehörige Problem nur auf Form10 gelöst werden kann.
       End;
     End;

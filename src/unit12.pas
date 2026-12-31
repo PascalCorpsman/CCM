@@ -494,7 +494,7 @@ Begin
           If a[i].GC_Code = fcaches[x, y][z].GC_Code Then Begin
             fcaches[x, y][z].Attributes[c].id := a[i].id;
             fcaches[x, y][z].Attributes[c].inc := a[i].inc;
-            fcaches[x, y][z].Attributes[c].Attribute_Text := a[i].text;
+            fcaches[x, y][z].Attributes[c].Attribute_Text := FromSQLString(a[i].text);
             inc(c);
             If c > high(fcaches[x, y][z].Attributes) Then Begin // Das Darf eigentlich nicht vorkommen da es nur 70+41=111 Attribute gibt, aber man weis ja nie was mal kommt...
               setlength(fcaches[x, y][z].Attributes, high(fcaches[x, y][z].Attributes) + 129);
