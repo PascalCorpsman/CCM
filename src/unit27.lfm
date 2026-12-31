@@ -678,6 +678,7 @@ object Form27: TForm27
     Height = 25
     Top = 496
     Width = 75
+    Cancel = True
     Caption = 'Close'
     OnClick = Button8Click
     TabOrder = 9

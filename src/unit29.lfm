@@ -2,12 +2,12 @@ object Form29: TForm29
   Left = 338
   Height = 607
   Top = 119
-  Width = 414
+  Width = 474
   BorderIcons = []
   BorderStyle = bsSingle
   Caption = 'Custom filter'
   ClientHeight = 607
-  ClientWidth = 414
+  ClientWidth = 474
   LCLVersion = '4.99.0.0'
   OnCreate = FormCreate
   OnDestroy = FormDestroy
@@ -971,7 +971,7 @@ object Form29: TForm29
     Caption = '5'
   end
   object ComboBox1: TComboBox
-    Left = 88
+    Left = 112
     Height = 39
     Top = 464
     Width = 76
@@ -996,10 +996,10 @@ object Form29: TForm29
     Caption = 'Attributes'
   end
   object Button1: TButton
-    Left = 168
+    Left = 196
     Height = 25
     Top = 480
-    Width = 160
+    Width = 240
     Caption = 'Add to attribute filter'
     TabOrder = 1
     OnClick = Button1Click
@@ -1008,7 +1008,7 @@ object Form29: TForm29
     Left = 8
     Height = 48
     Top = 514
-    Width = 401
+    Width = 461
     HorzScrollBar.Page = 1
     VertScrollBar.Page = 1
     Anchors = [akTop, akLeft, akRight, akBottom]
@@ -1018,7 +1018,7 @@ object Form29: TForm29
     Left = 8
     Height = 25
     Top = 574
-    Width = 399
+    Width = 459
     Anchors = [akLeft, akBottom]
     Caption = 'Add filter to filterlist'
     TabOrder = 3

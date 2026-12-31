@@ -193,6 +193,7 @@ Type
     fStopRecording: Boolean; // True = die Routenaufzeichnung soll abgebrochen werden
 
     mv: TMapViewer;
+    fLoginChecked: Boolean; // True, wenn CheckLogin erfolgreich war
     Procedure CenterCaches(Sender: TObject);
     Function CalcZoomLevel(Distance: int64): integer;
     Procedure AddUserPointAt(lat, lon: Double);
@@ -218,6 +219,7 @@ Type
     Procedure MergeLiteCachesToDB(Const Caches: TLiteCacheArray);
     Procedure MergeLabsCachesToDB(Const Labs: TLABCacheInfoArray);
     Procedure OnWaitEvent(Sender: TObject; Delay: Int64);
+    Function CheckLogin(): Boolean; // True, wenn eingeloggt (das wird bei Bedarf gemacht)
 
   public
     { public declarations }
@@ -284,7 +286,7 @@ Begin
   GroupBox1.Align := alRight;
   OpenGLControl1.Align := alClient;
   Constraints.MinHeight := Height;
-  Constraints.MinWidth := Width;
+  Constraints.MinWidth := Scale96ToForm(801);
 
   fRoute := Nil;
   fOnlineViewer := TOnlineViewer.create(OpenGLControl1);
@@ -369,6 +371,7 @@ Begin
       exit;
     End;
   End;
+  If Not CheckLogin() Then exit; // Sonst käme die Frage nach dem Login bei jedem Schritt der Route
   t := GetTickCount64;
   fStopRecording := false;
   startZoom := mv.Zoom;
@@ -588,6 +591,7 @@ End;
 
 Procedure TForm15.CheckBox11Click(Sender: TObject);
 Begin
+  If CheckBox11.Checked And (Not CheckLogin()) Then CheckBox11.Checked := false;
   If (mv.Zoom <= 11) And CheckBox11.Checked Then Begin
     If id_no = Application.MessageBox(pchar(format(RF_Activating_Download_in_Zoom_lt_could_cause_havy_download_times, [11])), pchar(R_Warning), MB_ICONQUESTION Or MB_YESNO) Then Begin
       CheckBox11.Checked := false;
@@ -615,6 +619,7 @@ End;
 
 Procedure TForm15.CheckBox3Click(Sender: TObject);
 Begin
+  If CheckBox3.Checked And (Not CheckLogin()) Then CheckBox3.Checked := false;
   If (mv.Zoom <= 11) And CheckBox3.Checked Then Begin
     If id_no = Application.MessageBox(pchar(format(RF_Activating_Download_in_Zoom_lt_could_cause_havy_download_times, [11])), pchar(R_Warning), MB_ICONQUESTION Or MB_YESNO) Then Begin
       CheckBox3.Checked := false;
@@ -1489,14 +1494,29 @@ Begin
 End;
 
 Function TForm15.InitFormular(): boolean;
-Var
-  p: TServerParameters;
 Begin
-  result := false;
   CheckBox3.Checked := false; // Downloading erst mal deaktivieren
   CheckBox11.Checked := false; // Downloading erst mal deaktivieren
   mv.ScrollGrid := strtointdef(GetValue('General', 'MapPreviewScrollGrid', '1'), 1); // Kann sich in den Optionen geändert haben
-  // 1. Rauskriegen ob wir Premium sind oder nicht
+  // Das Login ist nur zum Herunterladen notwendig, die Caches aus der Datenbank kann man auch ohne ansehen -> CheckLogin
+  fLoginChecked := false;
+  CheckBox1.Checked := false;
+  CheckBox2.Checked := false;
+  CheckBox1.Enabled := false;
+  CheckBox2.Enabled := false;
+  CheckBox3.Enabled := true;
+  CheckBox4.Checked := true;
+  CheckBox4.OnClick(Nil);
+  result := true;
+End;
+
+Function TForm15.CheckLogin(): Boolean;
+Var
+  p: TServerParameters;
+Begin
+  result := fLoginChecked;
+  If result Then exit;
+  // Rauskriegen ob wir Premium sind oder nicht
   p := GCTGetServerParams();
   If p.UserInfo.Username = '' Then exit; // konnte die Infos nicht hohlen.
   If trim(lowercase(p.UserInfo.Usertype)) = 'premium' Then Begin
@@ -1512,9 +1532,7 @@ Begin
     CheckBox1.Checked := false;
     CheckBox2.Checked := false;
   End;
-  CheckBox3.Enabled := true;
-  CheckBox4.Checked := true;
-  CheckBox4.OnClick(Nil);
+  fLoginChecked := true;
   result := true;
 End;
 

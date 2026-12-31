@@ -33,6 +33,7 @@ object Form12: TForm12
     Top = 697
     Width = 366
     Anchors = [akLeft, akRight, akBottom]
+    Cancel = True
     Caption = 'Close'
     TabOrder = 1
     OnClick = Button1Click

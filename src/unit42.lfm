@@ -15,7 +15,9 @@ object Form42: TForm42
     Top = 558
     Width = 685
     Anchors = [akLeft, akRight, akBottom]
+    Cancel = True
     Caption = 'OK'
+    Default = True
     ModalResult = 1
     TabOrder = 0
   end

@@ -361,3 +361,10 @@ Resourcestring
   RF_Delete_online_usernotes = 'Delete the online notes of %d caches?' + LineEnding + LineEnding + 'This can not be undone.';
   RF_Delete_online_corrected_coords = 'Delete the online corrected coordinates of %d caches?' + LineEnding + LineEnding + 'This can not be undone.';
 
+  R_Info_no_database = 'No database is open.' + LineEnding + LineEnding + 'Create a new one with "File -> New database"' + LineEnding + 'or open an existing one with "File -> Load database".';
+  R_Info_database_is_empty = 'This database does not contain any caches yet.' + LineEnding + LineEnding + 'Import your pocket queries (*.zip, *.gpx) with "File -> Import directory".';
+  RF_Info_nothing_searched = 'This database contains %d caches.' + LineEnding + LineEnding + 'Press "Go" (F5) to list all of them,' + LineEnding + 'or limit the list by name, GC-Code, distance or a filter before.';
+  R_Info_nothing_found = 'No cache matches the search.' + LineEnding + LineEnding + 'Change or clear search, distance and filter.';
+  RF_Selected = '%d selected';
+  R_Hint_search = 'Name or GC-Code';
+  R_Hint_distance = 'max. distance, e.g. 5   (-5 = at least 5 km)';

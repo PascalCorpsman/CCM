@@ -2,10 +2,10 @@ object Form43: TForm43
   Left = 1648
   Height = 451
   Top = 170
-  Width = 732
+  Width = 762
   Caption = 'Form43'
   ClientHeight = 451
-  ClientWidth = 732
+  ClientWidth = 762
   OnCreate = FormCreate
   Position = poScreenCenter
   LCLVersion = '2.3.0.0'
@@ -13,11 +13,11 @@ object Form43: TForm43
     Left = 0
     Height = 406
     Top = 0
-    Width = 732
+    Width = 762
     Align = alClient
     Caption = 'Panel1'
     ClientHeight = 406
-    ClientWidth = 732
+    ClientWidth = 762
     TabOrder = 0
     object Panel3: TPanel
       Left = 1
@@ -61,11 +61,11 @@ object Form43: TForm43
       Left = 356
       Height = 404
       Top = 1
-      Width = 375
+      Width = 405
       Align = alClient
       Caption = 'Panel4'
       ClientHeight = 404
-      ClientWidth = 375
+      ClientWidth = 405
       TabOrder = 2
       object Label2: TLabel
         Left = 8
@@ -78,7 +78,7 @@ object Form43: TForm43
         Left = 8
         Height = 365
         Top = 32
-        Width = 358
+        Width = 388
         Anchors = [akTop, akLeft, akRight, akBottom]
         Lines.Strings = (
           'Memo2'
@@ -89,7 +89,7 @@ object Form43: TForm43
         WordWrap = False
       end
       object Label3: TLabel
-        Left = 300
+        Left = 330
         Height = 15
         Top = 8
         Width = 66
@@ -104,14 +104,14 @@ object Form43: TForm43
     Left = 0
     Height = 45
     Top = 406
-    Width = 732
+    Width = 762
     Align = alBottom
     Caption = 'Panel2'
     ClientHeight = 45
-    ClientWidth = 732
+    ClientWidth = 762
     TabOrder = 1
     object Button1: TButton
-      Left = 496
+      Left = 526
       Height = 25
       Top = 8
       Width = 225
@@ -124,14 +124,15 @@ object Form43: TForm43
       Left = 11
       Height = 25
       Top = 11
-      Width = 75
-      Anchors = [akLeft, akRight]
+      Width = 91
+      Anchors = [akTop, akLeft]
+      Cancel = True
       Caption = 'Cancel'
       ModalResult = 2
       TabOrder = 1
     end
     object Button3: TButton
-      Left = 264
+      Left = 294
       Height = 25
       Top = 8
       Width = 225
@@ -141,11 +142,11 @@ object Form43: TForm43
       TabOrder = 2
     end
     object CheckBox1: TCheckBox
-      Left = 152
+      Left = 108
       Height = 22
       Top = 11
       Width = 99
-      Anchors = [akRight, akBottom]
+      Anchors = [akTop, akLeft]
       Caption = 'Apply for all'
       TabOrder = 3
     end

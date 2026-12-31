@@ -36,7 +36,7 @@ object Form36: TForm36
         Left = 8
         Height = 25
         Top = 415
-        Width = 75
+        Width = 100
         Anchors = [akLeft, akBottom]
         Caption = 'Abort'
         OnClick = Button1Click
@@ -49,6 +49,7 @@ object Form36: TForm36
         Width = 567
         Anchors = [akTop, akLeft, akRight, akBottom]
         ItemHeight = 0
+        OnClick = ListBox1Click
         OnDblClick = Button2Click
         ScrollWidth = 565
         TabOrder = 1
@@ -66,7 +67,7 @@ object Form36: TForm36
         Height = 16
         Top = 136
         Width = 171
-        Caption = 'Or select a existing database'
+        Caption = 'Or select an existing database'
       end
       object Edit1: TEdit
         Left = 24
@@ -74,16 +75,31 @@ object Form36: TForm36
         Top = 104
         Width = 567
         Anchors = [akTop, akLeft, akRight]
+        OnChange = Edit1Change
         OnKeyPress = Edit1KeyPress
         TabOrder = 0
         Text = 'Edit1'
       end
       object Label17: TLabel
         Left = 24
-        Height = 64
+        Height = 70
         Top = 10
-        Width = 471
-        Caption = 'CCM need a database to store and load caches from. Please enter the name '#10'of the first database. Typically you should use at least two databases '#10'"Homezone" and "Founds" (additional a "archived"  and a challanges database'#10'is recommended).'
+        Width = 567
+        Anchors = [akTop, akLeft, akRight]
+        AutoSize = False
+        Caption = 'CCM needs a database to store and load caches from. Please enter the name of the first database. Typically you should use at least two databases "Homezone" and "Founds" (additionally an "archived" and a "challenges" database is recommended).'
+        WordWrap = True
+      end
+      object Button18: TButton
+        Left = 116
+        Height = 25
+        Top = 415
+        Width = 110
+        Anchors = [akLeft, akBottom]
+        Caption = 'Skip'
+        OnClick = Button18Click
+        TabOrder = 4
+        Visible = False
       end
     end
     object TabSheet5: TTabSheet
@@ -126,19 +142,29 @@ object Form36: TForm36
         OnClick = Button7Click
         TabOrder = 2
       end
+      object Label31: TLabel
+        Left = 16
+        Height = 96
+        Top = 80
+        Width = 575
+        Anchors = [akTop, akLeft, akRight]
+        AutoSize = False
+        WordWrap = True
+      end
     end
     object TabSheet3: TTabSheet
       Caption = 'Define home location'
       ClientHeight = 452
       ClientWidth = 601
       object Button5: TButton
-        Left = 184
+        Left = 396
         Height = 25
-        Top = 116
+        Top = 415
         Width = 195
+        Anchors = [akRight, akBottom]
         Caption = 'Set as home location'
         OnClick = Button5Click
-        TabOrder = 0
+        TabOrder = 5
       end
       object Label7: TLabel
         Left = 8
@@ -152,7 +178,7 @@ object Form36: TForm36
         Height = 25
         Top = 52
         Width = 195
-        TabOrder = 1
+        TabOrder = 2
         Text = 'Edit5'
       end
       object Edit6: TEdit
@@ -160,7 +186,7 @@ object Form36: TForm36
         Height = 25
         Top = 84
         Width = 195
-        TabOrder = 2
+        TabOrder = 4
         Text = 'Edit6'
       end
       object Label8: TLabel
@@ -189,7 +215,7 @@ object Form36: TForm36
           'S'
         )
         Style = csDropDownList
-        TabOrder = 3
+        TabOrder = 1
         Text = 'N'
       end
       object ComboBox5: TComboBox
@@ -204,7 +230,7 @@ object Form36: TForm36
           'W'
         )
         Style = csDropDownList
-        TabOrder = 4
+        TabOrder = 3
         Text = 'E'
       end
       object ComboBox1: TComboBox
@@ -214,7 +240,7 @@ object Form36: TForm36
         Width = 195
         ItemHeight = 0
         OnChange = ComboBox1Change
-        TabOrder = 5
+        TabOrder = 0
         Text = 'ComboBox1'
       end
       object Label10: TLabel
@@ -230,6 +256,16 @@ object Form36: TForm36
         Top = 92
         Width = 90
         Caption = 'eg. E 9° 21.123'
+      end
+      object Label30: TLabel
+        Left = 8
+        Height = 64
+        Top = 136
+        Width = 583
+        Anchors = [akTop, akLeft, akRight]
+        AutoSize = False
+        Caption = 'The distance of the caches in the main window is measured from this location. You can add further locations in the location editor.'
+        WordWrap = True
       end
     end
     object TabSheet2: TTabSheet
@@ -261,7 +297,7 @@ object Form36: TForm36
         Width = 120
         ParentShowHint = False
         ShowHint = True
-        TabOrder = 0
+        TabOrder = 1
         Text = 'Edit3'
       end
       object Edit2: TEdit
@@ -269,15 +305,18 @@ object Form36: TForm36
         Height = 25
         Top = 8
         Width = 120
-        TabOrder = 1
+        TabOrder = 0
         Text = 'Edit2'
       end
       object Label5: TLabel
         Left = 16
-        Height = 16
+        Height = 40
         Top = 72
-        Width = 440
+        Width = 575
+        Anchors = [akTop, akLeft, akRight]
+        AutoSize = False
         Caption = 'If you want to store your groundspeak password go to the options menu.'
+        WordWrap = True
       end
       object Button3: TButton
         Left = 516
@@ -287,7 +326,7 @@ object Form36: TForm36
         Anchors = [akRight, akBottom]
         Caption = 'OK'
         OnClick = Button3Click
-        TabOrder = 2
+        TabOrder = 3
       end
       object Label6: TLabel
         Cursor = crHandPoint
@@ -307,14 +346,14 @@ object Form36: TForm36
         Width = 304
         Caption = 'Test connection and login'
         OnClick = Button12Click
-        TabOrder = 3
+        TabOrder = 2
       end
       object Label23: TLabel
         Left = 16
         Height = 48
         Top = 144
         Width = 324
-        Caption = '! Attention!'#10'The geocache userid can not be proofen here.'#10#10'Proxy settings can only be edited in the Options menu'
+        Caption = '! Attention!'#10'The geocache userid can not be checked here.'#10#10'Proxy settings can only be edited in the Options menu'
       end
     end
     object TabSheet4: TTabSheet
@@ -347,7 +386,7 @@ object Form36: TForm36
         Height = 25
         Top = 88
         Width = 120
-        TabOrder = 0
+        TabOrder = 2
         Text = 'Edit9'
       end
       object Edit4: TEdit
@@ -355,13 +394,13 @@ object Form36: TForm36
         Height = 25
         Top = 56
         Width = 120
-        TabOrder = 1
+        TabOrder = 0
         Text = 'Edit4'
       end
       object Label15: TLabel
-        Left = 336
+        Left = 206
         Height = 16
-        Top = 96
+        Top = 120
         Width = 219
         Caption = 'leave unchanged if you do not know'
       end
@@ -373,7 +412,7 @@ object Form36: TForm36
         Anchors = [akRight, akBottom]
         Caption = 'OK'
         OnClick = Button4Click
-        TabOrder = 2
+        TabOrder = 3
       end
       object Button17: TButton
         Left = 432
@@ -383,7 +422,7 @@ object Form36: TForm36
         Anchors = [akLeft, akBottom]
         Caption = 'refresh found number'
         OnClick = Button17Click
-        TabOrder = 3
+        TabOrder = 1
       end
     end
     object TabSheet6: TTabSheet
@@ -430,7 +469,7 @@ object Form36: TForm36
           Anchors = [akTop, akRight]
           Caption = 'Set'
           OnClick = Button8Click
-          TabOrder = 1
+          TabOrder = 2
         end
         object ComboBox2: TComboBox
           Left = 80
@@ -439,7 +478,7 @@ object Form36: TForm36
           Width = 392
           ItemHeight = 0
           OnChange = ComboBox2Change
-          TabOrder = 2
+          TabOrder = 1
           Text = 'ComboBox2'
         end
       end
@@ -457,7 +496,7 @@ object Form36: TForm36
         Width = 75
         Caption = 'Set'
         OnClick = Button9Click
-        TabOrder = 1
+        TabOrder = 2
       end
       object GroupBox2: TGroupBox
         Left = 8
@@ -467,7 +506,7 @@ object Form36: TForm36
         Caption = ' Import Geocachevisits.txt '
         ClientHeight = 95
         ClientWidth = 575
-        TabOrder = 2
+        TabOrder = 7
         object Label21: TLabel
           Left = 8
           Height = 16
@@ -498,7 +537,7 @@ object Form36: TForm36
           Anchors = [akTop, akRight]
           Caption = 'Set'
           OnClick = Button10Click
-          TabOrder = 1
+          TabOrder = 2
         end
         object ComboBox3: TComboBox
           Left = 80
@@ -507,18 +546,19 @@ object Form36: TForm36
           Width = 392
           ItemHeight = 0
           OnChange = ComboBox3Change
-          TabOrder = 2
+          TabOrder = 1
           Text = 'ComboBox3'
         end
       end
       object Button11: TButton
-        Left = 512
+        Left = 516
         Height = 25
-        Top = 416
+        Top = 415
         Width = 75
+        Anchors = [akRight, akBottom]
         Caption = 'OK'
         OnClick = Button11Click
-        TabOrder = 3
+        TabOrder = 8
       end
       object ComboBox6: TComboBox
         Left = 91
@@ -526,7 +566,7 @@ object Form36: TForm36
         Top = 144
         Width = 389
         ItemHeight = 0
-        TabOrder = 4
+        TabOrder = 1
         Text = 'ComboBox6'
       end
       object CheckBox1: TCheckBox
@@ -534,7 +574,7 @@ object Form36: TForm36
         Height = 22
         Top = 232
         Width = 258
-        Caption = 'Create a Export script with this settings'
+        Caption = 'Create an export script with these settings'
         TabOrder = 5
       end
       object Label24: TLabel
@@ -568,7 +608,7 @@ object Form36: TForm36
         Width = 290
         ParentShowHint = False
         ShowHint = True
-        TabOrder = 7
+        TabOrder = 3
         Text = 'Edit13'
       end
       object Button13: TButton
@@ -578,7 +618,7 @@ object Form36: TForm36
         Width = 75
         Caption = 'Set'
         OnClick = Button13Click
-        TabOrder = 8
+        TabOrder = 4
       end
     end
     object TabSheet7: TTabSheet
@@ -599,7 +639,7 @@ object Form36: TForm36
         Width = 320
         ItemHeight = 0
         OnChange = ComboBox8Change
-        TabOrder = 0
+        TabOrder = 1
         Text = 'ComboBox8'
       end
       object Button14: TButton
@@ -609,7 +649,7 @@ object Form36: TForm36
         Width = 48
         Caption = 'Set'
         OnClick = Button14Click
-        TabOrder = 1
+        TabOrder = 2
       end
       object Label27: TLabel
         Left = 8
@@ -619,21 +659,21 @@ object Form36: TForm36
         Caption = 'Name'
       end
       object Button15: TButton
-        Left = 512
+        Left = 516
         Height = 25
-        Top = 417
+        Top = 415
         Width = 75
         Anchors = [akRight, akBottom]
         Caption = 'OK'
         OnClick = Button15Click
-        TabOrder = 2
+        TabOrder = 3
       end
       object Edit10: TEdit
         Left = 56
         Height = 25
         Top = 136
         Width = 192
-        TabOrder = 3
+        TabOrder = 0
         Text = 'Edit10'
       end
       object Label28: TLabel
@@ -663,10 +703,11 @@ object Form36: TForm36
         TabOrder = 0
       end
       object Button16: TButton
-        Left = 504
+        Left = 516
         Height = 25
-        Top = 424
+        Top = 415
         Width = 75
+        Anchors = [akRight, akBottom]
         Caption = 'OK'
         OnClick = Button16Click
         TabOrder = 1

@@ -48,6 +48,7 @@ object Form8: TForm8
     Top = 200
     Width = 75
     Caption = 'OK'
+    Default = True
     ModalResult = 1
     TabOrder = 3
   end
@@ -56,6 +57,7 @@ object Form8: TForm8
     Height = 25
     Top = 200
     Width = 75
+    Cancel = True
     Caption = 'Cancel'
     ModalResult = 2
     TabOrder = 4

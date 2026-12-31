@@ -121,6 +121,7 @@ object Form32: TForm32
     Top = 412
     Width = 75
     Anchors = [akRight, akBottom]
+    Cancel = True
     Caption = 'close'
     OnClick = Button5Click
     TabOrder = 8

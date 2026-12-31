@@ -89,6 +89,7 @@ object Form31: TForm31
     Height = 25
     Top = 184
     Width = 289
+    Cancel = True
     Caption = 'Cancel'
     ModalResult = 2
     TabOrder = 1
