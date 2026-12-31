@@ -538,6 +538,10 @@
         <Filename Value="../../Sample/OpenGL/uopengl_shaderprimitives.pas"/>
         <IsPartOfProject Value="True"/>
       </Unit>
+      <Unit>
+        <Filename Value="uformlayout.pas"/>
+        <IsPartOfProject Value="True"/>
+      </Unit>
     </Units>
   </ProjectOptions>
   <CompilerOptions>
