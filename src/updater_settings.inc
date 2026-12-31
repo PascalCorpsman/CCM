@@ -15,7 +15,7 @@
 
 Const
 
-  updater_Version = '2.64';
+  updater_Version = '2.66';
 
   updater_AppName = 'ccm';
   updater_StarterName = 'ccm';

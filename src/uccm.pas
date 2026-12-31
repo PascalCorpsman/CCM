@@ -596,9 +596,11 @@ Const
    *                   ADD: Icon für Blockparty
    *                   FIX: Custom filter für Letterbox hat nicht funktioniert
    *                   ADD: Orig Koordinates, wenn "show" Waypoints gewählt wird
-   *            2.65 = ADD: switch to shader rendering
+   * HP release 2.65 = ADD: switch to shader rendering
    *                   FIX: remove spaces in DBNames when creating from GSAK exports
    *                   FIX: Events Attended state does not get updated when downloaded
+   *                   ADD: ettliche Fixes und updates siehe Git PR #2 und #3
+   *            2.66 =
    *)
 
   Version = updater_Version;
